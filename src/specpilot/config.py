@@ -1,0 +1,30 @@
+"""Settings from environment variables or the git-ignored `.env` file."""
+
+from functools import lru_cache
+
+from pydantic import SecretStr
+from pydantic_settings import BaseSettings, SettingsConfigDict
+
+
+class Settings(BaseSettings):
+    model_config = SettingsConfigDict(env_file=".env", env_file_encoding="utf-8", extra="ignore")
+
+    app_env: str = "development"
+
+    # Neon `dev` branch locally, `production` on Render. Neon's postgresql:// URL is accepted as-is.
+    database_url: SecretStr | None = None
+
+    # Chat model: OpenAI-compatible Chat Completions, Groq first (as in IfcDelta ADR 0004).
+    llm_base_url: str = "https://api.groq.com/openai/v1"
+    llm_api_key: SecretStr | None = None
+    llm_models: list[str] = ["openai/gpt-oss-120b", "openai/gpt-oss-20b"]
+
+    # Embeddings: Voyage AI (hosted free tier). See docs/adr/0001.
+    voyage_api_key: SecretStr | None = None
+    embedding_model: str = "voyage-4-lite"
+    embedding_dimensions: int = 1024
+
+
+@lru_cache
+def get_settings() -> Settings:
+    return Settings()

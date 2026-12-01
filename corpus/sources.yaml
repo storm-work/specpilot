@@ -1,0 +1,24 @@
+# SpecPilot corpus manifest. Public-domain US government documents only (see docs/adr/0001).
+# Filled in during M1: url, edition and sha256 are verified when each file is first downloaded.
+# PDFs are downloaded to corpus/raw/ (git-ignored) by scripts/fetch_corpus.py.
+#
+# Fields:
+#   key:        short id used in citations and evals
+#   title:      full title
+#   doc_number: as cited, e.g. "UFC 3-600-01"
+#   edition:    date / change number from the front matter
+#   url:        official download URL (wbdg.org, ecfr.gov, fema.gov)
+#   licence:    "US government work, public domain" + distribution statement as printed
+#   sha256:     checksum of the downloaded file
+#   notes:      third-party figures/tables to exclude, if any
+
+documents: []
+
+# Candidates to confirm in M1 (aim for 15–25 documents in total):
+#   UFC 1-200-01  DoD Building Code (General Building Requirements)
+#   UFC 3-101-01  Architecture
+#   UFC 3-301-01  Structural Engineering
+#   UFC 3-600-01  Fire Protection Engineering for Facilities
+#   UFC 4-010-01  DoD Minimum Antiterrorism Standards for Buildings
+#   29 CFR 1926   Subparts L (Scaffolds), M (Fall Protection), P (Excavations)
+#   FEMA          safe-room and flood-resistant design guides (check for third-party figures)

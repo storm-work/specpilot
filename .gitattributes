@@ -1,0 +1,11 @@
+# Normalise line endings (Windows dev box, Linux CI and containers)
+* text=auto eol=lf
+*.{cmd,bat,ps1} text eol=crlf
+
+# Binary / large sample files
+*.png binary
+*.gif binary
+*.jpg binary
+*.mp4 binary
+*.pdf binary
+*.ifc text eol=lf -diff

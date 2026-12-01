@@ -1,0 +1,56 @@
+# --- Secrets (never commit) ---
+.env
+.env.*
+!.env.example
+*.pfx
+*.pem
+appsettings.*.local.json
+
+# --- .NET ---
+bin/
+obj/
+*.user
+*.suo
+.vs/
+TestResults/
+*.trx
+coverage*/
+
+# --- Python ---
+__pycache__/
+*.py[cod]
+.venv/
+.pytest_cache/
+.ruff_cache/
+.mypy_cache/
+.coverage
+htmlcov/
+*.egg-info/
+dist/
+build/
+
+# --- Node / frontend ---
+node_modules/
+web/dist/
+.vite/
+npm-debug.log*
+
+# --- Editors / OS ---
+.idea/
+.vscode/*
+!.vscode/extensions.json
+!.vscode/settings.json
+Thumbs.db
+.DS_Store
+desktop.ini
+
+# --- Local data / uploads ---
+data/local/
+uploads/
+*.log
+
+# --- SpecPilot ---
+# Downloaded source PDFs: listed with URL + checksum in corpus/sources.yaml, fetched by script, not committed
+corpus/raw/
+# Eval run outputs (summaries are committed under evals/results/)
+evals/runs/

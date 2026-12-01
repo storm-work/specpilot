@@ -1,0 +1,27 @@
+# One-command local start for reviewers who have Docker: `docker compose up --build`
+# (Not used on Alex's dev box; there the app runs natively against Neon.)
+services:
+  db:
+    image: pgvector/pgvector:pg18   # Postgres 18 + pgvector (matches Neon)
+    environment:
+      POSTGRES_USER: app
+      POSTGRES_PASSWORD: app
+      POSTGRES_DB: specpilot
+    ports:
+      - "5432:5432"
+    healthcheck:
+      test: ["CMD-SHELL", "pg_isready -U app"]
+      interval: 5s
+      retries: 10
+
+  api:
+    build: .
+    depends_on:
+      db:
+        condition: service_healthy
+    environment:
+      DATABASE_URL: postgresql://app:app@db:5432/specpilot
+      LLM_API_KEY: ${LLM_API_KEY:-}
+      VOYAGE_API_KEY: ${VOYAGE_API_KEY:-}
+    ports:
+      - "8000:8000"
