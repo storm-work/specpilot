@@ -21,6 +21,18 @@ class Settings(BaseSettings):
         default=None, validation_alias=AliasChoices("llm_api_key", "groq_api_key")
     )
     llm_models: list[str] = ["openai/gpt-oss-120b", "openai/gpt-oss-20b"]
+    llm_reasoning_effort: str | None = "low"  # gpt-oss only; None to leave the provider default
+    # List prices (USD per 1M tokens) for the cost estimate logged per request. The Groq free
+    # tier is $0; this shows what the same traffic would cost on a paid plan. Check the
+    # provider's pricing page before quoting the numbers.
+    llm_price_in: float = 0.15
+    llm_price_out: float = 0.60
+    embed_price: float = 0.02
+    # Agent caps per question; Groq's free tier allows ~8K tokens/minute per model, so one question
+    # should stay near that (the fallback model has its own budget)
+    agent_max_rounds: int = 4
+    agent_max_tokens: int = 12_000  # prompt + completion summed over the rounds
+    max_question_chars: int = 500
 
     # Embeddings: Voyage AI (hosted free tier). See docs/adr/0001.
     voyage_api_key: SecretStr | None = None

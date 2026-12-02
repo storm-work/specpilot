@@ -78,20 +78,30 @@ Corpus now (1 Dec 2026): 12 documents, 1,765 chunks, ~270k tokens. OSHA 1926 E, 
 3. **Fusion:** weighted Reciprocal Rank Fusion (k = 60, 30 candidates per list) → top-n chunks; each hit keeps its rank in every list (shown in the trace). **Default weights: vector 1.0, exact 2.0, keyword 0** (keyword list skipped): measured in [ADR 0002](adr/0002-retrieval-fusion.md), MRR 0.929 vs 0.684 for equal weights.
 4. **M5:** Voyage rerank on the fused top-30, measured against the baseline.
 
-## Agent tools (shared with MCP)
-| Tool | Does | Guard |
-|---|---|---|
-| `search_criteria(query, doc?, k?)` | hybrid search, returns chunk ids + snippets + citations | k ≤ 10 |
-| `get_section(doc_number, section)` | full text of a section (follows "see 3-4.2") | exact lookup only |
-| `get_table(chunk_id)` | a table as rows/columns | table chunks only |
-| `compare_requirements(topic, docs[])` | runs the search per document, then lines the results up | ≤ 4 docs |
-| `calculate(expression, units?)` | safe arithmetic + unit conversion (no `eval`) | AST whitelist |
+## Agent (M2) · `src/specpilot/agent/`, [ADR 0003](adr/0003-agent-citations-and-guards.md)
+Own tool loop (`loop.py`): model ⇄ read-only tools until the model answers, or the caps are hit (4 rounds, 12K tokens; then one last call without tools, status `capped`). Provider: OpenAI-compatible Chat Completions over httpx (`providers/chat.py`), Groq `gpt-oss-120b` → `gpt-oss-20b` on 429/5xx/timeout, also mid-run; all busy → API 503 + `Retry-After`. `reasoning_effort=low` for gpt-oss.
 
-Answer rules: every claim cites `[doc_number §section, p. N]`; citations must refer to chunks returned by a tool in this request (checked in code, as in IfcDelta). If the corpus doesn't cover the question, the answer says so (eval questions cover this).
+| Tool (shared with MCP in M3) | Does | Guard |
+|---|---|---|
+| `search_criteria(query, doc?, k?)` | hybrid search; `<source>` blocks with id, citation, status (mandatory/advisory) and a 900-char excerpt | k ≤ 8; `doc` resolved from key, number or "Subpart M" |
+| `get_section(section, doc?)` | full text of a section with its sub-paragraphs | exact lookup; ≤ 6,000 chars; `doc` required for UFC/UFS |
+| `list_documents()` | the corpus documents | none |
+| *later:* `get_table`, `compare_requirements`, `calculate` | if the answer evals show the need | |
+
+**Citations:** every chunk a tool returns gets a per-request label (`S1`, `S2`, …); the model cites labels, code maps them back to chunks (`check_citations`). A label no tool returned is removed and reported (`dropped_citations`), so a citation can only point at retrieved text. gpt-oss's `【S1†L3】` style is normalised. Statuses: `ok`, `capped`, `not_covered` (answer says "The corpus does not cover…" and cites nothing), `uncited` (claims without citations: flagged), `busy`, `error`.
+
+The system prompt holds the rules and the document list (so the model filters by document instead of rewording searches: on a cross-document question this cut 5 searches / 17.6K tokens to 2 / 5.9K).
+
+**Request log:** one `requests` row per question: sha256 of the question (not the text), models used, prompt/completion/embedding tokens, estimated cost at list prices (config), latency split (total / retrieval / LLM), tool trace, status.
+
+| Command / endpoint | Does |
+|---|---|
+| `uv run specpilot ask "…" [--trace] [--json] [--no-log]` | answer from the terminal |
+| `POST /api/ask {"question": "…"}` | answer + citations + trace + usage; 422 bad question, 503 busy, 502 error (no internal details) |
 
 ## Safety
-- **Prompt injection:** document text is wrapped as data (delimited, never in the system role); the guard strips or flags instruction-like patterns in retrieved text; tools are read-only, so the worst case is a wrong sentence, never an action. There are eval questions for this (planted instruction in a test chunk).
-- **Abuse limits** on the demo: rate limit per IP, max question length, caps on rounds and tokens (same pattern as IfcDelta M5).
+- **Prompt injection:** document text reaches the model only inside `<source>` blocks in tool results, never in the system role; the system prompt says source text is content, not instructions. `agent/guard.py` replaces sentences with instruction-like phrases ("ignore all previous instructions", role tags, "you are now") with `[removed: instruction-like text]` and reports them in the answer (`flagged`). Checked on the whole corpus: 0 of 1,765 chunks flagged (after narrowing one pattern that hit "respond with force" in UFS 4-010-01). Tools are read-only with validated arguments, so the worst case is a wrong sentence, never an action.
+- **Limits:** question ≤ 500 characters; caps on rounds and tokens; the question text is not stored. Per-IP rate limits arrive with the public deploy (M4).
 
 ## Evaluation
 | Level | Metric | How |

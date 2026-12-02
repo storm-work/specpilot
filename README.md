@@ -6,15 +6,15 @@
 
 [![CI (Python)](https://github.com/storm-work/SpecPilot/actions/workflows/ci-python.yml/badge.svg)](https://github.com/storm-work/SpecPilot/actions/workflows/ci-python.yml) [![Docker build](https://github.com/storm-work/SpecPilot/actions/workflows/docker.yml/badge.svg)](https://github.com/storm-work/SpecPilot/actions/workflows/docker.yml)
 
-> 🚧 **Work in progress.** Retrieval works and is measured (see [Evaluation](#evaluation)); the answering agent with citations is next (M2).
+> 🚧 **Work in progress.** Retrieval is measured (see [Evaluation](#evaluation)) and the agent answers with checked citations; answer evals are next (M2), then the MCP server and the public demo.
 
 ## The problem
 Engineers and contractors lose hours searching long criteria documents: *"What guardrail height does OSHA require on scaffolds?"*, *"Which UFC section covers sprinklers in storage areas, and does another document say something different?"* Generic chatbots answer confidently and without sources. SpecPilot answers only from the documents, cites the exact section and page, says when the documents don't cover a question, and **publishes its accuracy numbers**.
 
-## Features (planned)
+## Features
 - **Retrieval that handles both identifiers and paraphrase:** pgvector semantic search fused (weighted Reciprocal Rank Fusion) with an exact-reference lookup, so `1926.502(d)(16)` and *"how high must a guardrail be?"* both land on the right paragraph. Postgres full-text search is built in too; the evals decided how much it counts ([ADR 0002](docs/adr/0002-retrieval-fusion.md))
 - **Citations that link to the paragraph:** eCFR paragraph anchors and WBDG section links, pinned to the corpus edition
-- **Agent with tools:** search, read a section, extract a table, compare documents, calculate; every claim is cited and checked against what the tools returned
+- **Agent with tools:** search and read sections with read-only tools; every claim cites a source id that code checks against what the tools returned in that request, so a citation can't point at text the agent never read ([ADR 0003](docs/adr/0003-agent-citations-and-guards.md))
 - **MCP server:** the same tools, usable from any MCP client (e.g. Claude Desktop, IDE agents)
 - **Evals:** retrieval hit@k / MRR and answer faithfulness, citation accuracy and refusal checks, with results in this README
 - **Ops:** tokens, estimated cost and latency logged per request; prompt-injection guard on document text
@@ -32,7 +32,7 @@ Engineers and contractors lose hours searching long criteria documents: *"What g
 Each document is listed with source, edition, licence note and SHA-256 in [`corpus/sources.yaml`](corpus/sources.yaml); the files themselves are not stored in the repo. No copyrighted standards (ICC, ASCE, ASTM, ISO, Eurocodes) are ingested; the UFCs reference them, and only the DoD text is used.
 
 ## Architecture
-See [docs/DESIGN.md](docs/DESIGN.md) for the components, data model, tools and eval plan; [ADR 0001](docs/adr/0001-corpus-and-providers.md) for the corpus and providers; [ADR 0002](docs/adr/0002-retrieval-fusion.md) for the retrieval fusion.
+See [docs/DESIGN.md](docs/DESIGN.md) for the components, data model, tools and eval plan; [ADR 0001](docs/adr/0001-corpus-and-providers.md) for the corpus and providers; [ADR 0002](docs/adr/0002-retrieval-fusion.md) for the retrieval fusion; [ADR 0003](docs/adr/0003-agent-citations-and-guards.md) for the agent, citations and guards.
 
 ## Tech stack
 | Layer | Tech |
@@ -52,6 +52,7 @@ uv run pytest                                # DB tests use a throwaway schema
 uv run specpilot fetch                       # download / verify the corpus (UFC exports: see sources.yaml)
 uv run specpilot migrate && uv run specpilot load    # schema, chunks, embeddings
 uv run specpilot search "how high must a guardrail be?"
+uv run specpilot ask "How high must a guardrail top rail be?" --trace
 uv run python evals/run_retrieval.py         # retrieval eval → evals/results/
 uv run uvicorn specpilot.api:app --reload   # http://localhost:8000/docs
 ```

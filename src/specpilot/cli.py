@@ -5,6 +5,7 @@ parse [KEY ...]       parse + chunk to data/local/chunks.jsonl and print statist
 migrate               apply database migrations (DATABASE_URL)
 load [KEY ...]        parse + upsert into Postgres, then embed new/changed chunks
 search "QUESTION"     hybrid search from the command line (--mode, -k, --doc)
+ask "QUESTION"        agent answer with citations (--trace, --json, --no-log)
 """
 
 import argparse
@@ -118,6 +119,45 @@ def cmd_search(args: argparse.Namespace) -> int:
     return 0
 
 
+def cmd_ask(args: argparse.Namespace) -> int:
+    from specpilot.agent.guard import QuestionError
+    from specpilot.agent.loop import ask
+    from specpilot.store.db import connect
+
+    try:
+        with connect() as conn:
+            answer = ask(args.question, conn=conn, log=not args.no_log)
+    except QuestionError as e:
+        print(f"  {e}", file=sys.stderr)
+        return 2
+    if args.json:
+        print(json.dumps(answer.to_dict(), indent=1, ensure_ascii=False))
+        return 0 if answer.status not in ("busy", "error") else 1
+    if args.trace:
+        for step in answer.trace:
+            mark = "ok " if step.ok else "ERR"
+            got = f" -> {', '.join(step.sources)}" if step.sources else ""
+            print(f"  [{mark}] {step.tool}({step.arguments}){got}  {step.ms:.0f} ms")
+        print()
+    if answer.error:
+        print(f"  {answer.status}: {answer.error}", file=sys.stderr)
+        return 1
+    print(answer.text)
+    print()
+    for c in answer.citations:
+        flag = "" if c.binding else "  [advisory]"
+        print(f"  [{c.label}] {c.citation}{flag}  {c.link or ''}")
+    u = answer.usage
+    extra = f"; dropped {answer.dropped_citations}" if answer.dropped_citations else ""
+    extra += f"; guard removed text in {len(answer.flagged)} source(s)" if answer.flagged else ""
+    print(
+        f"  status {answer.status} · {u.rounds} rounds · {u.prompt_tokens}+{u.completion_tokens} "
+        f"tokens · {u.latency_ms / 1000:.1f} s (llm {u.llm_ms / 1000:.1f}, retrieval "
+        f"{u.retrieval_ms / 1000:.1f}) · {', '.join(u.models)}{extra}"
+    )
+    return 0
+
+
 def main(argv: list[str] | None = None) -> int:
     # Windows consoles default to cp1252; document text contains §, —, ×.
     for stream in (sys.stdout, sys.stderr):
@@ -149,6 +189,13 @@ def main(argv: list[str] | None = None) -> int:
     p.add_argument("--mode", choices=["hybrid", "keyword", "vector"], default="hybrid")
     p.add_argument("--doc", action="append", help="restrict to a document key (repeatable)")
     p.set_defaults(func=cmd_search)
+
+    p = sub.add_parser("ask", help="answer a question with the agent (citations, trace)")
+    p.add_argument("question")
+    p.add_argument("--trace", action="store_true", help="show the tool calls")
+    p.add_argument("--json", action="store_true", help="print the full answer as JSON")
+    p.add_argument("--no-log", action="store_true", help="don't write to the requests table")
+    p.set_defaults(func=cmd_ask)
 
     args = parser.parse_args(argv)
     return int(args.func(args))
