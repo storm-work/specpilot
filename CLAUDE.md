@@ -46,10 +46,12 @@ New project; not a re-implementation of client or employer work (PMtech's AI too
 | M6 | (later) React UI on Cloudflare Pages | ☐ | |
 
 ## Status / next steps *(update at the end of every session)*
-- **Last session (1 Dec 2026):** `Start project: SpecPilot`. Copied the template; FastAPI skeleton (`/health`, `/api/info`), settings, 2 tests; ruff + pytest pass locally on Python 3.12.13; `uv.lock` committed. Wrote DESIGN.md and ADR 0001. Known nit: Starlette warns that `httpx` with its TestClient is deprecated (suggests `httpx2`); the switch was blocked pending verification of the package. Check it at the start of M1.
-- **Next (M1):** pick the 15–25 documents and fill in `corpus/sources.yaml` → `scripts/fetch_corpus.py` → PDF parsing (pymupdf) → chunker that keeps section numbers → schema + migrations (Alembic) on the Neon `dev` branch → embed with Voyage → hybrid search → write 30–50 eval questions with their gold sections → baseline numbers.
-- **Open questions for Alex:**
-  1. **Neon:** create project `specpilot` (Postgres 18, AWS eu-central-1), add a `dev` branch, put its `DATABASE_URL` in `SpecPilot/.env`. **Don't paste the password into chat.**
-  2. **Voyage AI:** create an account and key and put it in `.env` as `VOYAGE_API_KEY`. Accounts without a payment method may get very low rate limits (check the dashboard); if ingestion is too slow, adding a card keeps the free tokens but raises the limits.
-  3. **Groq key:** reuse IfcDelta's key or create a second one? (They share the free quota.)
-  4. Create the repo `storm-work/SpecPilot` with GitHub Desktop and push, for the first CI run.
+- **Last session (1–2 Dec 2026):** `Continue project`, M1 slice 1 (corpus → parse → chunk). Done:
+  - CLI `uv run specpilot fetch|parse` (`src/specpilot/cli.py`, `ingest/`). Fetch verifies/records sha256 in `corpus/sources.yaml`; parse writes `data/local/chunks.jsonl` (git-ignored).
+  - Corpus frozen at **12 documents, 1,765 chunks, ~270k tokens**: OSHA 1926 E, L, M, P, Q, R, X via the eCFR API (`ingest/ecfr.py`, citations like `1926.502(d)(16)`) · UFC 1-200-01, 3-101-01, 3-301-01 via WBDG **Export → JSON** zips saved by hand (`ingest/wbdg.py`) · UFS 3-600-01, 4-010-01 as PDFs saved by hand (`ingest/pdf_ufc.py`), `binding: false` (UFS are advisory).
+  - Findings (in ADR 0001): wbdg.org is a JS app, current UFCs have no PDF, don't scrape its private API; UFC 3-600-01 and 4-010-01 have no export (only the UFS PDFs); fema.gov returns 403 → FEMA left out for now. PyMuPDF is AGPL (fine for a public repo).
+  - Config accepts `GROQ_API_KEY` as an alias of `LLM_API_KEY`. Neon `dev` URL, Voyage and Groq keys are in `.env`; repo `storm-work/specpilot` exists.
+  - 28 tests, ruff clean. `httpx2` checked: genuine (pydantic/httpx2, by httpx's author); switch deferred, warning only.
+- **Next (M1 slice 2):** Alembic schema on Neon `dev` (`documents`, `chunks` with generated `tsvector` + `vector(1024)` HNSW, upsert by `chunk_id`) → `specpilot load` with Voyage embeddings (batched, back-off; embed text = doc number + section path + heading + text) → hybrid search (keyword + vector + RRF, exact-id match on section paths) → 30–50 eval questions with gold sections (include "is this mandatory?" UFS questions) → baseline hit@k / MRR in `evals/results/`.
+- **Known gaps:** UFS 4-010-01 appendix tables are plain text; UFC figures (images) not ingested; WBDG page links (`url:`) for the 3 UFC entries are still empty (Alex to paste via "Copy link").
+- **Open questions for Alex:** none blocking. Optional: more UFC exports later (candidates listed in `sources.yaml`).

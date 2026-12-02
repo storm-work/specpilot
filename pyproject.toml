@@ -9,7 +9,13 @@ dependencies = [
     "fastapi>=0.115",
     "uvicorn[standard]>=0.32",
     "pydantic-settings>=2.6",
+    "httpx>=0.29.0",
+    "pymupdf>=2.2",
+    "pyyaml>=6.0.4",
 ]
+
+[project.scripts]
+specpilot = "specpilot.cli:main"
 
 [dependency-groups]
 dev = [
@@ -32,6 +38,8 @@ src = ["src", "tests"]
 
 [tool.ruff.lint]
 select = ["E", "F", "W", "I", "UP", "B", "SIM", "RUF"]
+# Standards text is full of these; they are intended, not look-alikes.
+allowed-confusables = ["–", "—", "×", "§"]
 
 [tool.pytest.ini_options]
 testpaths = ["tests"]

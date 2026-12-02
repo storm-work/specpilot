@@ -6,7 +6,7 @@
 
 [![CI (Python)](https://github.com/storm-work/SpecPilot/actions/workflows/ci-python.yml/badge.svg)](https://github.com/storm-work/SpecPilot/actions/workflows/ci-python.yml) [![Docker build](https://github.com/storm-work/SpecPilot/actions/workflows/docker.yml/badge.svg)](https://github.com/storm-work/SpecPilot/actions/workflows/docker.yml)
 
-> 🚧 **Work in progress.** The project scaffold is in place; ingestion and hybrid retrieval are next.
+> 🚧 **Work in progress.** Corpus fetch, parsing and section-aware chunking work (OSHA 29 CFR 1926 via the eCFR API); embeddings and hybrid retrieval are next.
 
 ## The problem
 Engineers and contractors lose hours searching long criteria documents: *"What guardrail height does OSHA require on scaffolds?"*, *"Which UFC section covers sprinklers in storage areas, and does another document say something different?"* Generic chatbots answer confidently and without sources. SpecPilot answers only from the documents, cites the exact section and page, says when the documents don't cover a question, and **publishes its accuracy numbers**.

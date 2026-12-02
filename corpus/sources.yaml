@@ -1,24 +1,161 @@
 # SpecPilot corpus manifest. Public-domain US government documents only (see docs/adr/0001).
-# Filled in during M1: url, edition and sha256 are verified when each file is first downloaded.
-# PDFs are downloaded to corpus/raw/ (git-ignored) by scripts/fetch_corpus.py.
+# Files are downloaded to corpus/raw/ (git-ignored) by `uv run specpilot fetch`.
+# `sha256` is written here automatically on the first download and verified on every later one;
+# a mismatch means the source changed: review edition, evals and citations before accepting it.
 #
 # Fields:
-#   key:        short id used in citations and evals
+#   key:        short id used in chunk ids, citations and evals
 #   title:      full title
-#   doc_number: as cited, e.g. "UFC 3-600-01"
+#   doc_number: as cited, e.g. "UFC 3-600-01", "29 CFR 1926 Subpart M"
+#   source:     ecfr (structured XML from the eCFR API) | pdf (direct file URL)
+#   ecfr:       title / part / subpart / date (pinned, so the download is reproducible)
+#   url:        pdf only: the direct file link (not the web page)
 #   edition:    date / change number from the front matter
-#   url:        official download URL (wbdg.org, ecfr.gov, fema.gov)
 #   licence:    "US government work, public domain" + distribution statement as printed
-#   sha256:     checksum of the downloaded file
+#   sha256:     checksum of the downloaded file (filled in by the fetch command)
 #   notes:      third-party figures/tables to exclude, if any
 
-documents: []
+documents:
+  # --- OSHA construction standards, 29 CFR Part 1926 (eCFR, current as of 2026-11-30) ---
+  - key: osha-1926-e
+    title: "Safety and Health Regulations for Construction, Subpart E: Personal Protective and Life Saving Equipment"
+    doc_number: "29 CFR 1926 Subpart E"
+    source: ecfr
+    ecfr: { title: 29, part: "1926", subpart: E, date: 2026-11-30 }
+    edition: "eCFR, up to date as of 2026-11-30"
+    licence: "US government work (17 U.S.C. 105), public domain"
+    sha256: ea42a4f19b60b0bb7fa1ec2333cb2351709006097944bcafe522b2f3f8f37eee
 
-# Candidates to confirm in M1 (aim for 15–25 documents in total):
-#   UFC 1-200-01  DoD Building Code (General Building Requirements)
-#   UFC 3-101-01  Architecture
-#   UFC 3-301-01  Structural Engineering
-#   UFC 3-600-01  Fire Protection Engineering for Facilities
-#   UFC 4-010-01  DoD Minimum Antiterrorism Standards for Buildings
-#   29 CFR 1926   Subparts L (Scaffolds), M (Fall Protection), P (Excavations)
-#   FEMA          safe-room and flood-resistant design guides (check for third-party figures)
+  - key: osha-1926-l
+    title: "Safety and Health Regulations for Construction, Subpart L: Scaffolds"
+    doc_number: "29 CFR 1926 Subpart L"
+    source: ecfr
+    ecfr: { title: 29, part: "1926", subpart: L, date: 2026-11-30 }
+    edition: "eCFR, up to date as of 2026-11-30"
+    licence: "US government work (17 U.S.C. 105), public domain"
+    sha256: 145293e1ec5882a9893a36143aad776179763a61923aa0d1b3536035accf6783
+
+  - key: osha-1926-m
+    title: "Safety and Health Regulations for Construction, Subpart M: Fall Protection"
+    doc_number: "29 CFR 1926 Subpart M"
+    source: ecfr
+    ecfr: { title: 29, part: "1926", subpart: M, date: 2026-11-30 }
+    edition: "eCFR, up to date as of 2026-11-30"
+    licence: "US government work (17 U.S.C. 105), public domain"
+    sha256: ecf2a15b4e302ba669e0bce8811bdb2612258386003b757858c08afd9f6aa831
+
+  - key: osha-1926-p
+    title: "Safety and Health Regulations for Construction, Subpart P: Excavations"
+    doc_number: "29 CFR 1926 Subpart P"
+    source: ecfr
+    ecfr: { title: 29, part: "1926", subpart: P, date: 2026-11-30 }
+    edition: "eCFR, up to date as of 2026-11-30"
+    licence: "US government work (17 U.S.C. 105), public domain"
+    sha256: 0c2dfa30e0eb09a1822a59fbded5dfb51f543e09112101d2c7cce3cc3ef6a06a
+
+  - key: osha-1926-q
+    title: "Safety and Health Regulations for Construction, Subpart Q: Concrete and Masonry Construction"
+    doc_number: "29 CFR 1926 Subpart Q"
+    source: ecfr
+    ecfr: { title: 29, part: "1926", subpart: Q, date: 2026-11-30 }
+    edition: "eCFR, up to date as of 2026-11-30"
+    licence: "US government work (17 U.S.C. 105), public domain"
+    sha256: e57ef170de5e37f596bf9937499eac16bdf449129fec0c127ecc6e4ab741082e
+
+  - key: osha-1926-r
+    title: "Safety and Health Regulations for Construction, Subpart R: Steel Erection"
+    doc_number: "29 CFR 1926 Subpart R"
+    source: ecfr
+    ecfr: { title: 29, part: "1926", subpart: R, date: 2026-11-30 }
+    edition: "eCFR, up to date as of 2026-11-30"
+    licence: "US government work (17 U.S.C. 105), public domain"
+    sha256: c923a9289ce32344a455c8a784c20ea9523cab6eb2ae27a09bd74603dde4a8f1
+
+  - key: osha-1926-x
+    title: "Safety and Health Regulations for Construction, Subpart X: Stairways and Ladders"
+    doc_number: "29 CFR 1926 Subpart X"
+    source: ecfr
+    ecfr: { title: 29, part: "1926", subpart: X, date: 2026-11-30 }
+    edition: "eCFR, up to date as of 2026-11-30"
+    licence: "US government work (17 U.S.C. 105), public domain"
+    sha256: efd422657f1a82cf96c62563b8b4c60db950bf16a046046376a2bc389ecffa9b
+
+  # --- Unified Facilities Criteria (wbdg.org) ---
+  # Current UFCs have no PDF download on wbdg.org (only cancelled versions do), so each one is
+  # captured with the site's own "Export → JSON" button. How to add one:
+  #   1. Open the UFC on wbdg.org, check the version is "(Latest)", click Export → JSON.
+  #   2. Save the zip as corpus/raw/<key>.json.zip (git-ignored, never committed).
+  #   3. Add an entry like the one below: `edition` = the version shown in the sidebar,
+  #      `url` = the page link ("Copy link" on the first heading), used for citation links.
+  #   4. `uv run specpilot fetch <key>` records the checksum; `parse` checks the UFC number.
+  # The export has no cover page, so the distribution statement can't be quoted from it; WBDG
+  # publishes these in its public library without login.
+
+  - key: ufc-1-200-01
+    title: "DoD Building Code"
+    doc_number: "UFC 1-200-01"
+    source: wbdg-json
+    url: "https://digital.wbdg.org/versions/b46c6316-a9c1-4201-8e57-d1da071dd3f4#5730e874-909d-4c1c-9ed2-4bc1fed3ac8e"
+    edition: "September 30, 2026 (reissues and cancels the 17 December 2024 edition)"
+    licence: "US government work (DoD), public domain; WBDG public library, no access restriction"
+    sha256: 2fea38018ffc798b4be6d836d74e6b0365cbcfaa12f25ec01e13fe43efec3185
+    notes: "Chapter 2 holds DoD modifications keyed to IBC section titles; no ICC code text is reproduced."
+
+  - key: ufc-3-101-01
+    title: "Architecture"
+    doc_number: "UFC 3-101-01"
+    source: wbdg-json
+    url: "https://digital.wbdg.org/versions/8fdad2c5-3ef1-4e24-a5c5-9583329f0256#e3f4638c-fe23-45c8-a207-4f1d160374f6"
+    edition: "November 19, 2026"
+    licence: "US government work (DoD), public domain; WBDG public library, no access restriction"
+    sha256: 5b2b39be7f613129d50c5663c9bad99950c5f578a70072670634133a8b687cc6
+    notes: "2 figures (images) not ingested; ICC-ES mentioned by reference only."
+
+  - key: ufc-3-301-01
+    title: "Structural Engineering"
+    doc_number: "UFC 3-301-01"
+    source: wbdg-json
+    url: "https://digital.wbdg.org/versions/99e12dfa-d953-4daa-8577-54ca4767ae0f#c448e9a3-9e42-404b-a8a8-9fa28af4cb15"
+    edition: "October 23, 2026"
+    licence: "US government work (DoD), public domain; WBDG public library, no access restriction"
+    sha256: 8f14181af1fe73052920ab5ca182e1068112f4043294e759fc06a18692506f18
+    notes: "DoD modifications keyed to 2024 IBC / ASCE 7-22 section numbers; no ICC or ASCE text reproduced. 3 figures (images) not ingested."
+
+  # --- Unified Facilities Supplements (wbdg.org, PDF only) ---
+  # UFS are advisory: "non-mandatory ... For Information Only (FIO)" (foreword). `binding: false`
+  # lets the agent say an answer comes from guidance, not from enforceable criteria.
+  # PDF downloaded by hand in a browser and saved as corpus/raw/<key>.pdf.
+
+  - key: ufs-3-600-01
+    title: "Fire Protection Engineering for Facilities (Unified Facilities Supplement)"
+    doc_number: "UFS 3-600-01"
+    source: pdf
+    saved_by_hand: true
+    binding: false
+    edition: "12 June 2026"
+    licence: "US government work (DoD), public domain. Approved for public release; distribution unlimited"
+    sha256: f22a0c0cc6f751f9df7dc2855c2d2e77812c2c10f6d0329295d56bb446caa60b
+
+  - key: ufs-4-010-01
+    title: "Antiterrorism, Force Protection, and Security Engineering (Unified Facilities Supplement)"
+    doc_number: "UFS 4-010-01"
+    source: pdf
+    saved_by_hand: true
+    binding: false
+    edition: "30 September 2026"
+    licence: "US government work (DoD), public domain. Approved for public release; distribution unlimited"
+    sha256: 1283bc1cfb6780a5c9ad72bed5f7584924147da2a959ef82006c512b26dd74d3
+    notes: "Appendix C cost tables come through as plain text (no table structure)."
+
+  # Not available as a digital export on WBDG (checked 1 Dec 2026): UFC 3-600-01 and
+  # UFC 4-010-01. Only the UFS supplements above can be downloaded, as PDF.
+  #
+  # Candidates for later (UFC, Export → JSON):
+  #   ufc-3-201-01  UFC 3-201-01  Civil Engineering
+  #   ufc-3-110-03  UFC 3-110-03  Roofing
+  #   ufc-3-120-01  UFC 3-120-01  Design: Sign Standards (optional)
+  #   ufc-3-420-01  UFC 3-420-01  Plumbing Systems
+  #   ufc-3-401-01  UFC 3-401-01  Mechanical Engineering
+  #
+  # FEMA guides: fema.gov blocks scripted downloads (HTTP 403). Decide in a later slice whether
+  # to add 1-2 guides via a manually downloaded file + checksum, or leave FEMA out.

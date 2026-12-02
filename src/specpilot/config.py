@@ -2,7 +2,7 @@
 
 from functools import lru_cache
 
-from pydantic import SecretStr
+from pydantic import AliasChoices, Field, SecretStr
 from pydantic_settings import BaseSettings, SettingsConfigDict
 
 
@@ -16,7 +16,10 @@ class Settings(BaseSettings):
 
     # Chat model: OpenAI-compatible Chat Completions, Groq first (as in IfcDelta ADR 0004).
     llm_base_url: str = "https://api.groq.com/openai/v1"
-    llm_api_key: SecretStr | None = None
+    # LLM_API_KEY, or GROQ_API_KEY as a convenience when Groq is the provider.
+    llm_api_key: SecretStr | None = Field(
+        default=None, validation_alias=AliasChoices("llm_api_key", "groq_api_key")
+    )
     llm_models: list[str] = ["openai/gpt-oss-120b", "openai/gpt-oss-20b"]
 
     # Embeddings: Voyage AI (hosted free tier). See docs/adr/0001.

@@ -32,6 +32,26 @@ evals/
 └─ results/           committed summaries (tables for the README)
 ```
 
+## Ingestion (M1)
+`uv run specpilot fetch` → `corpus/raw/` (checksums verified) · `uv run specpilot parse` → `data/local/chunks.jsonl` (for inspection; the DB load comes next).
+
+| Source | Parser | Section path | Notes |
+|---|---|---|---|
+| eCFR XML (OSHA 1926) | `ingest/ecfr.py` | `1926.502(d)`, or `1926.502(d)(16)` when a top-level paragraph is > 350 words | `(i)` is a letter only right after `(h)`; tables → `kind=table` rows; appendices split at `HD1/HD2` |
+| UFC, WBDG "Export → JSON" (main route) | `ingest/wbdg.py` | `1-4.2.1` (the export's own paragraph labels) | heading + its text = one section; tables (HTML) → `kind=table`; DoD commentary kept as "Commentary:"; no page numbers, so citations link to the WBDG page |
+| UFC/UFS PDF (saved by hand) | `ingest/pdf_ufc.py` | `3-4.2`, `A-1` | heading = line starting with a UFC number **and** a bold first span; running headers/footers dropped by repetition in the page margins; contents pages skipped (dot leaders) |
+
+Chunker (`ingest/chunk.py`): a section stays whole up to 450 tokens (tables up to 900); longer ones are cut at line boundaries with a one-paragraph overlap. Every part keeps the section path and heading, so citations stay exact. Chunk id: `{doc_key}:{section_path}[#part]:{kind}`, stable across re-ingests (upsert key).
+
+Corpus now (1 Dec 2026): 12 documents, 1,765 chunks, ~270k tokens. OSHA 1926 E, L, M, P, Q, R, X (eCFR, 731 chunks) · UFC 1-200-01, 3-101-01, 3-301-01 (WBDG JSON, 374) · UFS 3-600-01, 4-010-01 (PDF saved by hand, 660, marked `binding: false` because UFS are advisory).
+
+| UFC PDF parser notes | |
+|---|---|
+| Number and title may be on separate bold lines (`2-4.1.2` / `Vehicles.`) | handled |
+| Running header is 2 lines (number + date) | margin band = top/bottom 12% |
+| Bullets are a lone glyph line; wrapped lines | rebuilt into "• item" and paragraphs |
+| Large appendix tables | come through as plain text (known gap) |
+
 ## Data model (Postgres)
 | Table | Columns (key ones) |
 |---|---|
