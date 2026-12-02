@@ -129,8 +129,9 @@ def parse_wbdg_content(content: dict[str, Any], doc_key: str) -> list[Section]:
             ]
             body = [f"{label} {title}.", *[t for t in texts if t]]
             body += [f"Commentary: {n}" for n in notes if n]
+            anchor = node.get("id")  # WBDG node id → page link `versions/<v>#<id>`
             if len(body) > 1 and label:
-                out.append(Section(doc_key, label, heading, "\n".join(body)))
+                out.append(Section(doc_key, label, heading, "\n".join(body), anchor=anchor))
             for c in children:
                 if c.get("type") == "TABLE":
                     rows = table_text((c.get("mediaAsset") or {}).get("content") or "")
@@ -143,6 +144,7 @@ def parse_wbdg_content(content: dict[str, Any], doc_key: str) -> list[Section]:
                                 f"{heading} ({name})",
                                 f"{name}\n{rows}",
                                 kind="table",
+                                anchor=c.get("id") or anchor,
                             )
                         )
         for child in node.get("children") or []:

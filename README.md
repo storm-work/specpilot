@@ -6,13 +6,14 @@
 
 [![CI (Python)](https://github.com/storm-work/SpecPilot/actions/workflows/ci-python.yml/badge.svg)](https://github.com/storm-work/SpecPilot/actions/workflows/ci-python.yml) [![Docker build](https://github.com/storm-work/SpecPilot/actions/workflows/docker.yml/badge.svg)](https://github.com/storm-work/SpecPilot/actions/workflows/docker.yml)
 
-> 🚧 **Work in progress.** Corpus fetch, parsing and section-aware chunking work (OSHA 29 CFR 1926 via the eCFR API); embeddings and hybrid retrieval are next.
+> 🚧 **Work in progress.** Retrieval works and is measured (see [Evaluation](#evaluation)); the answering agent with citations is next (M2).
 
 ## The problem
 Engineers and contractors lose hours searching long criteria documents: *"What guardrail height does OSHA require on scaffolds?"*, *"Which UFC section covers sprinklers in storage areas, and does another document say something different?"* Generic chatbots answer confidently and without sources. SpecPilot answers only from the documents, cites the exact section and page, says when the documents don't cover a question, and **publishes its accuracy numbers**.
 
 ## Features (planned)
-- **Hybrid retrieval:** Postgres full-text search + pgvector, fused with Reciprocal Rank Fusion, so exact identifiers like `1926.451` and paraphrased questions both work
+- **Retrieval that handles both identifiers and paraphrase:** pgvector semantic search fused (weighted Reciprocal Rank Fusion) with an exact-reference lookup, so `1926.502(d)(16)` and *"how high must a guardrail be?"* both land on the right paragraph. Postgres full-text search is built in too; the evals decided how much it counts ([ADR 0002](docs/adr/0002-retrieval-fusion.md))
+- **Citations that link to the paragraph:** eCFR paragraph anchors and WBDG section links, pinned to the corpus edition
 - **Agent with tools:** search, read a section, extract a table, compare documents, calculate; every claim is cited and checked against what the tools returned
 - **MCP server:** the same tools, usable from any MCP client (e.g. Claude Desktop, IDE agents)
 - **Evals:** retrieval hit@k / MRR and answer faithfulness, citation accuracy and refusal checks, with results in this README
@@ -20,10 +21,18 @@ Engineers and contractors lose hours searching long criteria documents: *"What g
 - **UI:** Streamlit first, React later
 
 ## Corpus
-Public-domain US government documents only: Unified Facilities Criteria (wbdg.org), OSHA 29 CFR 1926 (construction) and FEMA building-science guides. Each is listed with URL, licence note and checksum in [`corpus/sources.yaml`](corpus/sources.yaml); PDFs are downloaded by script, not stored in the repo. No copyrighted standards (ICC, ASTM, ISO, Eurocodes) are included.
+12 public-domain US government documents, 1,765 chunks (~270k tokens):
+
+| Source | Documents | How it's ingested |
+|---|---|---|
+| OSHA 29 CFR 1926 (construction safety) | Subparts E, L, M, P, Q, R, X | eCFR API (structured XML), pinned to 2026-11-30 |
+| Unified Facilities Criteria (DoD) | UFC 1-200-01 Building Code, 3-101-01 Architecture, 3-301-01 Structural | WBDG "Export → JSON" |
+| Unified Facilities Supplements (advisory) | UFS 3-600-01 Fire Protection, 4-010-01 Antiterrorism | PDF, parsed with PyMuPDF; marked non-binding |
+
+Each document is listed with source, edition, licence note and SHA-256 in [`corpus/sources.yaml`](corpus/sources.yaml); the files themselves are not stored in the repo. No copyrighted standards (ICC, ASCE, ASTM, ISO, Eurocodes) are ingested; the UFCs reference them, and only the DoD text is used.
 
 ## Architecture
-See [docs/DESIGN.md](docs/DESIGN.md) for the components, data model, tools and eval plan, and [ADR 0001](docs/adr/0001-corpus-and-providers.md) for the corpus and provider choices.
+See [docs/DESIGN.md](docs/DESIGN.md) for the components, data model, tools and eval plan; [ADR 0001](docs/adr/0001-corpus-and-providers.md) for the corpus and providers; [ADR 0002](docs/adr/0002-retrieval-fusion.md) for the retrieval fusion.
 
 ## Tech stack
 | Layer | Tech |
@@ -39,13 +48,28 @@ See [docs/DESIGN.md](docs/DESIGN.md) for the components, data model, tools and e
 # prerequisites: Python 3.12 + uv
 cp .env.example .env      # Neon DATABASE_URL, Groq and Voyage keys
 uv sync
-uv run pytest
+uv run pytest                                # DB tests use a throwaway schema
+uv run specpilot fetch                       # download / verify the corpus (UFC exports: see sources.yaml)
+uv run specpilot migrate && uv run specpilot load    # schema, chunks, embeddings
+uv run specpilot search "how high must a guardrail be?"
+uv run python evals/run_retrieval.py         # retrieval eval → evals/results/
 uv run uvicorn specpilot.api:app --reload   # http://localhost:8000/docs
 ```
 With Docker: `docker compose up --build`.
 
 ## Evaluation
-*Results table added in M1 (retrieval baseline) and M2 (answers).*
+**Retrieval** (42 hand-written questions with gold sections across 12 documents, top-10, [full report](evals/results/retrieval_baseline.md)):
+
+| Configuration | hit@1 | hit@5 | MRR |
+|---|---|---|---|
+| Keyword only (Postgres full-text) | 29% | 48% | 0.357 |
+| Vector only (`voyage-4-lite`) | 86% | 98% | 0.906 |
+| Hybrid, equal RRF weights (the original design) | 55% | 88% | 0.684 |
+| **Vector + exact references (default)** | **88%** | **100%** | **0.929** |
+
+What this showed: the planned keyword + vector hybrid was *worse* than vectors alone, because OR'ed full-text matches let long appendices outrank the answer. Exact-reference lookup is what vectors were missing. Caveats: a small set, and questions written in different words from the source, which handicaps keyword search ([ADR 0002](docs/adr/0002-retrieval-fusion.md)).
+
+*Answer evals (faithfulness, citation accuracy, refusals) come with the agent in M2.*
 
 ## Limitations and roadmap
 M1 ingestion + hybrid retrieval + retrieval evals → M2 agent + citations + answer evals → M3 MCP server → M4 UI + public demo → M5 re-ranking ("what improved retrieval from X% to Y%").

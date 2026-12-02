@@ -75,6 +75,7 @@ def chunk_sections(
                     tokens=estimate_tokens(text),
                     page_start=s.page_start,
                     page_end=s.page_end,
+                    meta={"anchor": s.anchor} if s.anchor else {},
                 )
             )
             ordinal += 1

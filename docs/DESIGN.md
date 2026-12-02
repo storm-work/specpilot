@@ -52,17 +52,30 @@ Corpus now (1 Dec 2026): 12 documents, 1,765 chunks, ~270k tokens. OSHA 1926 E, 
 | Bullets are a lone glyph line; wrapped lines | rebuilt into "• item" and paragraphs |
 | Large appendix tables | come through as plain text (known gap) |
 
+## Commands
+| Command | Does |
+|---|---|
+| `uv run specpilot fetch` | download / verify the corpus (`corpus/raw/`, checksums in `sources.yaml`) |
+| `uv run specpilot parse` | parse + chunk to `data/local/chunks.jsonl` (inspection only) |
+| `uv run specpilot migrate` | Alembic migrations (`src/specpilot/store/migrations/`) |
+| `uv run specpilot load [KEY…]` | upsert documents + chunks, then embed new/changed chunks (commit per batch; `content_hash` skips unchanged) |
+| `uv run specpilot search "…" [--mode keyword\|vector\|hybrid] [--doc KEY]` | hybrid search from the terminal |
+| `uv run python evals/run_retrieval.py --label baseline` | retrieval eval → `evals/results/retrieval_<label>.md` |
+
+**Database tests** (`-m db`) create a throwaway schema (`test_<random>`), migrate it and drop it, so they can run against Neon `dev` without touching its tables. Alembic looks for `alembic_version` only in that schema (`version_table_schema = current_schema()`), and the fixture refuses to run if a table resolves outside it.
+
 ## Data model (Postgres)
 | Table | Columns (key ones) |
 |---|---|
 | `documents` | id, source_key, title, doc_number (e.g. `UFC 3-600-01`), edition, url, sha256, pages |
-| `chunks` | id, document_id, section_path (e.g. `3-4.2`), heading, page_start/end, text, kind (`text`/`table`), tokens, `tsv tsvector` (generated, GIN index), `embedding vector(1024)` (HNSW, cosine), embedding_model |
+| `chunks` | chunk_id (`{doc_key}:{section_path}[#part]:{kind}`), doc_key, section_path (e.g. `3-4.2`), heading, text, kind (`text`/`table`), ordinal, tokens, page_start/end, link (deep link to the paragraph), content_hash / embedded_hash, `tsv tsvector` (generated: heading weight A + text weight B, GIN), `embedding vector(1024)` (HNSW, cosine), embedding_model |
 | `requests` | id, created_at, question_hash, model, prompt/completion tokens, embed tokens, est_cost_usd, latency_ms (total / retrieval / llm), tool_calls jsonb, status |
 
 ## Retrieval
-1. **Keyword:** `websearch_to_tsquery('english', q)` ranked by `ts_rank_cd`. Exact identifiers (`1926.451`, `UFC 3-600-01`) are also matched against `doc_number`/`section_path`.
+1. **Keyword:** `plainto_tsquery('english', q)` with the terms OR'ed (questions rarely contain every word of a section), ranked by `ts_rank_cd`.
+1b. **Exact references:** identifiers in the question (`1926.502(d)(16)`, `§ 3-4.2`, `1-4.2` with `UFC 3-301-01`) are looked up directly on `section_path`, as their own ranked list.
 2. **Vector:** query embedding (Voyage, `input_type=query`) → cosine top-k on HNSW.
-3. **Fusion:** Reciprocal Rank Fusion (k = 60) of both lists → top-n chunks with scores from both sides (shown in the trace).
+3. **Fusion:** weighted Reciprocal Rank Fusion (k = 60, 30 candidates per list) → top-n chunks; each hit keeps its rank in every list (shown in the trace). **Default weights: vector 1.0, exact 2.0, keyword 0** (keyword list skipped): measured in [ADR 0002](adr/0002-retrieval-fusion.md), MRR 0.929 vs 0.684 for equal weights.
 4. **M5:** Voyage rerank on the fused top-30, measured against the baseline.
 
 ## Agent tools (shared with MCP)

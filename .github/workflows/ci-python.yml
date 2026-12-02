@@ -22,6 +22,8 @@ jobs:
           --health-retries 10
     env:
       DATABASE_URL: postgresql://app:app@localhost:5432/app_test
+      # DB tests create a throwaway schema here, migrate it, and drop it (tests/conftest.py)
+      TEST_DATABASE_URL: postgresql://app:app@localhost:5432/app_test
       # Tests never call AI APIs (mocked). Live evals run separately, never in CI.
       LLM_API_KEY: test-not-used
       VOYAGE_API_KEY: test-not-used

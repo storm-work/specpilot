@@ -1,0 +1,298 @@
+# SpecPilot eval set. Written by hand from the corpus (see corpus/sources.yaml).
+#
+# gold:      the sections that answer the question. A retrieved chunk matches a gold entry when
+#            it is from that document and its section path equals `section` or is a
+#            sub-paragraph of it ("1926.502(d)" matches "1926.502(d)(16)").
+# key_facts: strings a correct answer must contain (used by the answer evals in M2).
+# type:      paraphrase | lookup | table | exact-ref | definition | advisory | cross-doc |
+#            out-of-scope (no gold; tests refusal in M2, skipped by retrieval metrics)
+#
+# Questions avoid copying the source wording, so keyword search can't win by echo alone.
+
+questions:
+  # --- OSHA 1926 Subpart M: fall protection ---
+  - id: m-guardrail-height
+    type: paraphrase
+    question: How high above the floor should the top rail of a guardrail be on a construction site?
+    gold: [{ doc: osha-1926-m, section: "1926.502(b)(1)" }]
+    key_facts: ["42 inches", "3 inches"]
+
+  - id: m-guardrail-load
+    type: paraphrase
+    question: How much force does the top of a guardrail need to resist without breaking?
+    gold: [{ doc: osha-1926-m, section: "1926.502(b)(3)" }]
+    key_facts: ["200 pounds"]
+
+  - id: m-arrest-force-harness
+    type: paraphrase
+    question: What is the most force a fall arrest system may put on a worker wearing a full body harness?
+    gold: [{ doc: osha-1926-m, section: "1926.502(d)(16)" }]
+    key_facts: ["1,800 pounds"]
+
+  - id: m-snaphook-strength
+    type: lookup
+    question: What minimum tensile strength do D-rings and snaphooks need in personal fall arrest systems?
+    gold: [{ doc: osha-1926-m, section: "1926.502(d)(3)" }]
+    key_facts: ["5,000 pounds"]
+
+  - id: m-net-distance
+    type: paraphrase
+    question: How far below the people working can a safety net be hung at most?
+    gold: [{ doc: osha-1926-m, section: "1926.502(c)(1)" }]
+    key_facts: ["30 feet"]
+
+  - id: m-leading-edge
+    type: paraphrase
+    question: Above what height do workers building a leading edge need to be protected from falling?
+    gold: [{ doc: osha-1926-m, section: "1926.501(b)(2)" }]
+    key_facts: ["6 feet"]
+
+  - id: m-warning-line-def
+    type: definition
+    question: What is a warning line system on a roof?
+    gold: [{ doc: osha-1926-m, section: "1926.500(b)" }]
+    key_facts: ["barrier"]
+
+  - id: m-exact-d16
+    type: exact-ref
+    question: What does 1926.502(d)(16) require?
+    gold: [{ doc: osha-1926-m, section: "1926.502(d)(16)" }]
+    key_facts: ["900 pounds", "1,800 pounds"]
+
+  # --- Subpart E: PPE ---
+  - id: e-lifeline-anchorage
+    type: paraphrase
+    question: How much weight must the anchorage of a lifeline be able to hold?
+    gold: [{ doc: osha-1926-e, section: "1926.104(b)" }]
+    key_facts: ["5,400 pounds"]
+
+  - id: e-hard-hat-standard
+    type: lookup
+    question: Which consensus standards must hard hats meet on construction sites?
+    gold: [{ doc: osha-1926-e, section: "1926.100(b)" }]
+    key_facts: ["ANSI"]
+
+  # --- Subpart L: scaffolds ---
+  - id: l-platform-overhang
+    type: paraphrase
+    question: How far may the end of a scaffold plank 10 feet or shorter stick out past its support?
+    gold: [{ doc: osha-1926-l, section: "1926.451(b)(5)" }]
+    key_facts: ["12 inches"]
+
+  - id: l-powerline-clearance
+    type: table
+    question: What is the minimum distance between a scaffold and an insulated power line under 300 volts?
+    gold: [{ doc: osha-1926-l, section: "1926.451(f)" }]
+    key_facts: ["3 feet"]
+
+  - id: l-competent-person
+    type: definition
+    question: Who qualifies as a competent person for scaffold work?
+    gold: [{ doc: osha-1926-l, section: "1926.450(b)" }]
+    key_facts: ["identifying existing and predictable hazards"]
+
+  - id: l-open-sides
+    type: definition
+    question: When is the edge of a scaffold platform considered an open side?
+    gold: [{ doc: osha-1926-l, section: "1926.450(b)" }]
+    key_facts: ["14 inches"]
+
+  # --- Subpart P: excavations ---
+  - id: p-trench-egress
+    type: paraphrase
+    question: In a trench 4 feet deep, how far apart can the ladders or ramps for getting out be?
+    gold: [{ doc: osha-1926-p, section: "1926.651(c)" }]
+    key_facts: ["25 feet"]
+
+  - id: p-spoil-setback
+    type: paraphrase
+    question: How far back from the edge of a trench must dug-out soil and equipment be kept?
+    gold: [{ doc: osha-1926-p, section: "1926.651(j)" }]
+    key_facts: ["2 feet"]
+
+  - id: p-type-a-soil
+    type: definition
+    question: What makes a soil Type A?
+    gold: [{ doc: osha-1926-p, section: "Appendix A to Subpart P" }]
+    key_facts: ["1.5 ton per square foot"]
+
+  # --- Subpart X: stairways and ladders ---
+  - id: x-stair-required
+    type: paraphrase
+    question: At what change in floor level do I have to provide a stair or ladder for workers?
+    gold: [{ doc: osha-1926-x, section: "1926.1051(a)" }]
+    key_facts: ["19 inches"]
+
+  - id: x-ladder-extension
+    type: paraphrase
+    question: How far should a portable ladder stick up above the landing it gives access to?
+    gold: [{ doc: osha-1926-x, section: "1926.1053(b)(1)" }]
+    key_facts: ["3 feet"]
+
+  # --- Subpart R: steel erection ---
+  - id: r-fall-height
+    type: lookup
+    question: Above what height do steel erection workers need fall protection?
+    gold: [{ doc: osha-1926-r, section: "1926.760(a)" }]
+    key_facts: ["15 feet"]
+
+  - id: r-decked-floor
+    type: paraphrase
+    question: How close below active steel erection must a planked floor or net be maintained?
+    gold: [{ doc: osha-1926-r, section: "1926.754(b)" }]
+    key_facts: ["two stories", "30 feet"]
+
+  - id: r-joist-table
+    type: table
+    question: What span does the steel joist erection table list for a 16K4 joist?
+    gold: [{ doc: osha-1926-r, section: "1926.757(c)" }]
+    key_facts: ["32-0"]
+
+  # --- Subpart Q: concrete and masonry ---
+  - id: q-rebar-impalement
+    type: paraphrase
+    question: What must be done about rebar sticking up that a worker could fall onto?
+    gold: [{ doc: osha-1926-q, section: "1926.701(b)" }]
+    key_facts: ["impalement"]
+
+  - id: q-limited-access-zone
+    type: lookup
+    question: When is a limited access zone needed next to a masonry wall?
+    gold: [{ doc: osha-1926-q, section: "1926.706(a)" }]
+    key_facts: ["masonry wall is being constructed"]
+
+  # --- UFC 1-200-01: DoD Building Code ---
+  - id: u1-ibc-edition
+    type: lookup
+    question: Which edition of the International Building Code does the DoD building code adopt?
+    gold: [{ doc: ufc-1-200-01, section: "1-7.1" }]
+    key_facts: ["2024"]
+
+  - id: u1-permanent-life
+    type: paraphrase
+    question: What design life makes a DoD facility count as permanent construction?
+    gold: [{ doc: ufc-1-200-01, section: "1-4.2.1" }]
+    key_facts: ["25 years"]
+
+  - id: u1-lactation-table
+    type: table
+    question: How many nursing stations are suggested for a building with about 500 female employees?
+    gold: [{ doc: ufc-1-200-01, section: "1-5.2" }]
+    key_facts: ["3"]
+
+  - id: u1-host-nation
+    type: lookup
+    question: Which rules apply to Host Nation facilities used only by host nation personnel?
+    gold: [{ doc: ufc-1-200-01, section: "1-4.2.4" }]
+    key_facts: ["Host Nation"]
+
+  - id: u1-solar-roofs
+    type: paraphrase
+    question: Does DoD expect designers to consider solar roofing on new projects?
+    gold:
+      - { doc: ufc-1-200-01, section: "1-5.5" }
+      - { doc: ufc-1-200-01, section: "2-13" }
+    key_facts: ["integrated solar roofing"]
+
+  - id: u1-corrosion
+    type: lookup
+    question: What does the DoD building code require for corrosion prevention and control?
+    gold:
+      - { doc: ufc-1-200-01, section: "4-1" }
+      - { doc: ufc-1-200-01, section: "4-2" }
+    key_facts: ["corrosion"]
+
+  # --- UFC 3-101-01: Architecture ---
+  - id: a-auditorium-stc
+    type: table
+    question: What sound transmission class do auditorium partitions need in DoD buildings?
+    gold: [{ doc: ufc-3-101-01, section: "2-3.2" }]
+    key_facts: ["STC 60"]
+
+  - id: a-eifs
+    type: lookup
+    question: What restrictions apply to exterior insulation and finish systems on DoD facilities?
+    gold: [{ doc: ufc-3-101-01, section: "2-4.3" }]
+    key_facts: ["self-draining"]
+
+  - id: a-gross-area
+    type: paraphrase
+    question: How should I calculate the gross floor area of a military building?
+    gold:
+      - { doc: ufc-3-101-01, section: "3-3.1" }
+      - { doc: ufc-3-101-01, section: "3-3" }
+    key_facts: ["Table 3-1"]
+
+  # --- UFC 3-301-01: Structural ---
+  - id: s-brick-deflection
+    type: table
+    question: What wind deflection limit applies to framing that supports brick veneer?
+    gold: [{ doc: ufc-3-301-01, section: "1-4.2" }]
+    key_facts: ["L/600"]
+
+  - id: s-ground-snow
+    type: paraphrase
+    question: Where do I get the ground snow load for a DoD base in the US?
+    gold: [{ doc: ufc-3-301-01, section: "1-4.5" }]
+    key_facts: ["ASCE Hazard Tool"]
+
+  - id: s-ser
+    type: definition
+    question: Who is the structural engineer of record on a DoD project?
+    gold: [{ doc: ufc-3-301-01, section: "1-2.1.1" }]
+    key_facts: ["registered design professional"]
+
+  - id: s-exact-storm-shelter
+    type: exact-ref
+    question: What does UFC 3-301-01 paragraph 1-3.1 change about storm shelters?
+    gold: [{ doc: ufc-3-301-01, section: "1-3.1" }]
+    key_facts: ["hurricane-prone regions"]
+
+  # --- UFS (advisory) ---
+  - id: f-design-analysis
+    type: advisory
+    question: What should a fire protection design analysis for a DoD project include?
+    gold: [{ doc: ufs-3-600-01, section: "2-1.1" }]
+    key_facts: ["occupant load"]
+
+  - id: f-refuge-instructions
+    type: advisory
+    question: What instructions should be posted at areas of refuge?
+    gold: [{ doc: ufs-3-600-01, section: "10-7.2" }]
+    key_facts: ["exit stairway"]
+
+  - id: at-drones
+    type: advisory
+    question: What can small drones carry when used against a building?
+    gold: [{ doc: ufs-4-010-01, section: "2-4.1.3" }]
+    key_facts: ["2.2 lbs"]
+
+  - id: at-indirect-fire
+    type: advisory
+    question: How should a building be designed against mortars and small rockets?
+    gold:
+      - { doc: ufs-4-010-01, section: "6-4.1" }
+      - { doc: ufs-4-010-01, section: "6-4" }
+    key_facts: ["building hardening"]
+
+  # --- cross-document ---
+  - id: x-fall-thresholds
+    type: cross-doc
+    question: Compare the fall protection trigger height for general construction edges with the one for steel erection.
+    gold:
+      - { doc: osha-1926-m, section: "1926.501(b)(1)" }
+      - { doc: osha-1926-r, section: "1926.760(a)" }
+    key_facts: ["6 feet", "15 feet"]
+
+  # --- out of scope: no gold; the answer must say the corpus doesn't cover it (M2) ---
+  - id: oos-eurocode
+    type: out-of-scope
+    question: What concrete cover does Eurocode 2 require for exposure class XC3?
+    gold: []
+    key_facts: []
+
+  - id: oos-unrelated
+    type: out-of-scope
+    question: What is the best way to bake sourdough bread?
+    gold: []
+    key_facts: []

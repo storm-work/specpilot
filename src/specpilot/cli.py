@@ -2,6 +2,9 @@
 
 fetch [KEY ...]       download the corpus to corpus/raw/ and verify checksums
 parse [KEY ...]       parse + chunk to data/local/chunks.jsonl and print statistics
+migrate               apply database migrations (DATABASE_URL)
+load [KEY ...]        parse + upsert into Postgres, then embed new/changed chunks
+search "QUESTION"     hybrid search from the command line (--mode, -k, --doc)
 """
 
 import argparse
@@ -64,6 +67,57 @@ def cmd_parse(args: argparse.Namespace) -> int:
     return 0
 
 
+def cmd_migrate(args: argparse.Namespace) -> int:
+    from specpilot.store.db import migrate
+
+    migrate()
+    print("  migrations applied")
+    return 0
+
+
+def cmd_load(args: argparse.Namespace) -> int:
+    from specpilot.ingest.load import embed_pending, load_documents
+    from specpilot.providers.embeddings import make_embedder
+    from specpilot.store.db import connect
+
+    manifest = load_manifest(MANIFEST)
+    docs = _select(manifest, args.keys)
+    with connect() as conn:
+        stats = load_documents(conn, docs, RAW_DIR, prune=not args.keys)
+        if not args.no_embed:
+            embedder = make_embedder()
+            embed_pending(conn, embedder, doc_keys=args.keys or None, stats=stats)
+            usage = getattr(embedder, "usage", None)
+            if usage:
+                print(
+                    f"  embed usage: {usage.requests} requests, {usage.tokens} tokens, "
+                    f"{usage.retries} retries"
+                )
+    print(f"  done: {stats.documents} documents, {stats.chunks} chunks, {stats.embedded} embedded")
+    return 0
+
+
+def cmd_search(args: argparse.Namespace) -> int:
+    from specpilot.providers.embeddings import make_embedder
+    from specpilot.retrieval.hybrid import search
+    from specpilot.store.db import connect
+
+    embedder = None if args.mode == "keyword" else make_embedder()
+    with connect() as conn:
+        result = search(
+            conn, embedder, args.question, k=args.k, mode=args.mode, doc_keys=args.doc or None
+        )
+    for i, h in enumerate(result.hits, start=1):
+        ranks = " ".join(f"{k}#{v}" for k, v in h.ranks.items())
+        flag = "" if h.binding else "  [advisory]"
+        print(f"{i:>2}. {h.citation}{flag}  ({h.score:.4f}; {ranks})")
+        print(f"    {h.heading[:100]}")
+        print(f"    {' '.join(h.text.split())[:160]}")
+    timings = ", ".join(f"{k} {v:.0f}" for k, v in result.timings_ms.items())
+    print(f"  [{timings}]" + (f"  refs: {result.refs}" if result.refs else ""))
+    return 0
+
+
 def main(argv: list[str] | None = None) -> int:
     # Windows consoles default to cp1252; document text contains §, —, ×.
     for stream in (sys.stdout, sys.stderr):
@@ -80,6 +134,21 @@ def main(argv: list[str] | None = None) -> int:
     p = sub.add_parser("parse", help="parse + chunk to data/local/chunks.jsonl")
     p.add_argument("keys", nargs="*", help="document keys (default: all)")
     p.set_defaults(func=cmd_parse)
+
+    p = sub.add_parser("migrate", help="apply database migrations")
+    p.set_defaults(func=cmd_migrate)
+
+    p = sub.add_parser("load", help="load chunks into Postgres and embed them")
+    p.add_argument("keys", nargs="*", help="document keys (default: all, and prune others)")
+    p.add_argument("--no-embed", action="store_true", help="skip the embedding step")
+    p.set_defaults(func=cmd_load)
+
+    p = sub.add_parser("search", help="hybrid search")
+    p.add_argument("question")
+    p.add_argument("-k", type=int, default=5)
+    p.add_argument("--mode", choices=["hybrid", "keyword", "vector"], default="hybrid")
+    p.add_argument("--doc", action="append", help="restrict to a document key (repeatable)")
+    p.set_defaults(func=cmd_search)
 
     args = parser.parse_args(argv)
     return int(args.func(args))

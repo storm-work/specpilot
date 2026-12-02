@@ -21,6 +21,7 @@ class Section:
     kind: Kind = "text"
     page_start: int | None = None
     page_end: int | None = None
+    anchor: str | None = None  # source-specific id for deep links (WBDG node id)
 
 
 @dataclass(slots=True)

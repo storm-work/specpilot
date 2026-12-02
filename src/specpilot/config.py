@@ -26,6 +26,9 @@ class Settings(BaseSettings):
     voyage_api_key: SecretStr | None = None
     embedding_model: str = "voyage-4-lite"
     embedding_dimensions: int = 1024
+    # Pace requests under these per-minute limits (accounts without a payment method: 3 / 10000)
+    voyage_rpm: int | None = None
+    voyage_tpm: int | None = None
 
 
 @lru_cache
