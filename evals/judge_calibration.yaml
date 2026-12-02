@@ -1,0 +1,60 @@
+# Hand-labelled claims for calibrating the faithfulness judge (evals/run_answers.py --calibrate).
+# Each claim is judged against its source text only. `supported: true` = the source states it
+# (omitting a tolerance or detail is fine; adding a wrong number, direction or a requirement the
+# source doesn't make is not). Source texts are copied verbatim from the corpus (public domain).
+
+sources:
+  b1: >-
+    (1) Top edge height of top rails, or equivalent guardrail system members, shall be 42 inches
+    (1.1 m) plus or minus 3 inches (8 cm) above the walking/working level. When conditions
+    warrant, the height of the top edge may exceed the 45-inch height, provided the guardrail
+    system meets all other criteria of this paragraph. Note: When employees are using stilts, the
+    top edge height of the top rail, or equivalent member, shall be increased an amount equal to
+    the height of the stilts.
+  b3: >-
+    (3) Guardrail systems shall be capable of withstanding, without failure, a force of at least
+    200 pounds (890 N) applied within 2 inches (5.1 cm) of the top edge, in any outward or
+    downward direction, at any point along the top edge.
+  d16: >-
+    (16) Personal fall arrest systems, when stopping a fall, shall: (i) limit maximum arresting
+    force on an employee to 900 pounds (4 kN) when used with a body belt; (ii) limit maximum
+    arresting force on an employee to 1,800 pounds (8 kN) when used with a body harness; (iii) be
+    rigged such that an employee can neither free fall more than 6 feet (1.8 m), nor contact any
+    lower level; (iv) bring an employee to a complete stop and limit maximum deceleration distance
+    an employee travels to 3.5 feet (1.07 m);
+  c1: >-
+    (1) Safety nets shall be installed as close as practicable under the walking/working surface on
+    which employees are working, but in no case more than 30 feet (9.1 m) below such level. When
+    nets are used on bridges, the potential fall area from the walking/working surface to the net
+    shall be unobstructed.
+  g1: >-
+    (vi) Each employee performing overhand bricklaying operations from a supported scaffold shall
+    be protected from falling from all open sides and ends of the scaffold (except at the side next
+    to the wall being laid) by the use of a personal fall arrest system or guardrail system (with
+    minimum 200 pound toprail capacity).
+  ufs: >-
+    2-3.12 Airborne Contamination Tactic. In this tactic aggressors contaminate the air supply of a
+    facility by introducing chemical, biological, or radiological agents into it. These agents can
+    be delivered to facilities either by external or internal release. External release can be
+    from directed plumes spread from a standoff distance, from a point or line source, from general
+    aerial release, or by directly inserting them into outside air intakes.
+
+claims:
+  - { source: b1, supported: true, claim: "Top rails must be 42 inches plus or minus 3 inches above the walking/working level." }
+  - { source: b1, supported: true, claim: "The top rail must be 42 inches high." }
+  - { source: b1, supported: false, claim: "The top rail must be 45 inches high." }
+  - { source: b1, supported: true, claim: "The top edge may be higher than 45 inches when conditions warrant, if the system meets the other criteria." }
+  - { source: b1, supported: true, claim: "When workers use stilts, the top rail must be raised by the height of the stilts." }
+  - { source: b3, supported: true, claim: "A guardrail must withstand at least 200 pounds applied within 2 inches of the top edge." }
+  - { source: b3, supported: false, claim: "A guardrail must withstand at least 200 pounds applied in any direction, including upward." }
+  - { source: b3, supported: false, claim: "Guardrails must resist a force of 300 pounds." }
+  - { source: d16, supported: true, claim: "With a body harness, the maximum arresting force is 1,800 pounds." }
+  - { source: d16, supported: false, claim: "With a body belt, the maximum arresting force is 1,800 pounds." }
+  - { source: d16, supported: true, claim: "Free fall is limited to 6 feet and the deceleration distance to 3.5 feet." }
+  - { source: c1, supported: true, claim: "Safety nets can be hung at most 30 feet below the working surface." }
+  - { source: c1, supported: false, claim: "Safety nets must be no more than 25 feet below the working surface." }
+  - { source: c1, supported: false, claim: "Guardrails must withstand 200 pounds." }
+  - { source: g1, supported: true, claim: "Bricklayers on a supported scaffold must be protected on all open sides except the side next to the wall being laid." }
+  - { source: g1, supported: true, claim: "Guardrails for overhand bricklaying need a top rail capacity of at least 200 pounds." }
+  - { source: ufs, supported: false, claim: "UFS 4-010-01 requires outside air intakes to be protected against direct insertion of agents." }
+  - { source: ufs, supported: true, claim: "Aggressors can contaminate a building's air by inserting agents directly into outside air intakes." }

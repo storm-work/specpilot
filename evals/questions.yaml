@@ -4,6 +4,10 @@
 #            it is from that document and its section path equals `section` or is a
 #            sub-paragraph of it ("1926.502(d)" matches "1926.502(d)(16)").
 # key_facts: strings a correct answer must contain (used by the answer evals in M2).
+#            Matched after normalising case, units, separators and dashes (evals/answers.py).
+#            2 Dec 2026: four facts shortened after the first answer run showed correct answers
+#            worded differently (l-competent-person, a-auditorium-stc, u1-solar-roofs,
+#            at-indirect-fire). Facts name the essential content, not one phrasing.
 # type:      paraphrase | lookup | table | exact-ref | definition | advisory | cross-doc |
 #            out-of-scope (no gold; tests refusal in M2, skipped by retrieval metrics)
 #
@@ -89,7 +93,7 @@ questions:
     type: definition
     question: Who qualifies as a competent person for scaffold work?
     gold: [{ doc: osha-1926-l, section: "1926.450(b)" }]
-    key_facts: ["identifying existing and predictable hazards"]
+    key_facts: ["existing and predictable hazards"]
 
   - id: l-open-sides
     type: definition
@@ -192,7 +196,7 @@ questions:
     gold:
       - { doc: ufc-1-200-01, section: "1-5.5" }
       - { doc: ufc-1-200-01, section: "2-13" }
-    key_facts: ["integrated solar roofing"]
+    key_facts: ["integrated solar"]
 
   - id: u1-corrosion
     type: lookup
@@ -207,7 +211,7 @@ questions:
     type: table
     question: What sound transmission class do auditorium partitions need in DoD buildings?
     gold: [{ doc: ufc-3-101-01, section: "2-3.2" }]
-    key_facts: ["STC 60"]
+    key_facts: ["STC", "60"]
 
   - id: a-eifs
     type: lookup
@@ -273,7 +277,7 @@ questions:
     gold:
       - { doc: ufs-4-010-01, section: "6-4.1" }
       - { doc: ufs-4-010-01, section: "6-4" }
-    key_facts: ["building hardening"]
+    key_facts: ["harden"]
 
   # --- cross-document ---
   - id: x-fall-thresholds

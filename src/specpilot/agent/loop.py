@@ -16,7 +16,7 @@ import psycopg
 from specpilot.agent import prompts
 from specpilot.agent.guard import check_question
 from specpilot.agent.tools import SCHEMAS, Evidence, ToolContext, run_tool
-from specpilot.providers.chat import ChatModel, ProvidersBusyError
+from specpilot.providers.chat import ChatModel, ChatReply, ProvidersBusyError, ToolCall
 from specpilot.providers.embeddings import Embedder
 
 Status = Literal["ok", "not_covered", "uncited", "capped", "busy", "error"]
@@ -24,6 +24,8 @@ COMPLETION_TOKENS = 1500  # per model call (includes gpt-oss reasoning tokens)
 _CITE_GROUP = re.compile(r"\[\s*(S\d+(?:\s*[,;]\s*S\d+)*)\s*\]")
 _LABEL = re.compile(r"S\d+")
 _FULLWIDTH = re.compile(r"【([^】]*)】")
+_ZERO_WIDTH = re.compile(r"[​‌‍⁠﻿]")
+_BOLD_CITE = re.compile(r"\[\s*\*\*\s*(S\d+(?:\s*[,;]\s*S\d+)*)\s*\*\*\s*\]")
 
 
 @dataclass(slots=True)
@@ -87,8 +89,10 @@ def check_citations(text: str, evidence: Evidence) -> tuple[str, list[str], list
     A label is valid only if a tool returned it in this request."""
     cited: list[str] = []
     dropped: list[str] = []
-    # gpt-oss habit: 【S1】 or 【S1†L3-L5】 → [S1]
+    # gpt-oss habits: 【S1】 or 【S1†L3-L5】 → [S1]; [**S1**] and zero-width spaces → [S1]
     text = _FULLWIDTH.sub(lambda m: "[" + re.sub(r"†[^,;]*", "", m.group(1)) + "]", text)
+    text = _ZERO_WIDTH.sub("", text)
+    text = _BOLD_CITE.sub(r"[\1]", text)
 
     def repl(m: re.Match[str]) -> str:
         keep = []
@@ -122,10 +126,16 @@ def run_agent(
     max_rounds: int = 4,
     max_tokens: int = 12_000,
     max_question_chars: int = 500,
+    guard: bool = True,
+    plant: str | None = None,
+    seed_search: bool = True,
 ) -> Answer:
+    """`seed_search`: search the question as asked before the model's first turn (the model's
+    own rewritten queries retrieved the gold section less often; see ADR 0003).
+    `guard` / `plant` exist for the injection evals (see ToolContext)."""
     t0 = time.perf_counter()
     q = check_question(question, max_question_chars)
-    ctx = ToolContext(conn, embedder)
+    ctx = ToolContext(conn, embedder, guard=guard, plant=plant)
     usage = Usage()
     trace: list[TraceStep] = []
     embed_before = _embed_tokens(embedder)
@@ -138,6 +148,10 @@ def run_agent(
     error: str | None = None
     retry_after: float | None = None
     try:
+        if seed_search:
+            seed = ToolCall("seed_0", "search_criteria", json.dumps({"query": q, "k": 5}))
+            messages.append(ChatReply("", [seed], "", 0, 0, None).as_message())
+            _execute(ctx, seed, trace, messages)
         while final_text is None:
             out_of_budget = usage.rounds >= max_rounds or usage.total_tokens >= max_tokens
             if out_of_budget:
@@ -158,19 +172,7 @@ def run_agent(
                 break
             messages.append(reply.as_message())
             for call in reply.tool_calls:
-                before = set(ctx.evidence.by_label)
-                t = time.perf_counter()
-                result, ok = run_tool(ctx, call.name, call.arguments)
-                trace.append(
-                    TraceStep(
-                        call.name,
-                        call.arguments[:300],
-                        ok,
-                        round((time.perf_counter() - t) * 1000, 1),
-                        [lab for lab in ctx.evidence.by_label if lab not in before],
-                    )
-                )
-                messages.append({"role": "tool", "tool_call_id": call.id, "content": result})
+                _execute(ctx, call, trace, messages)
     except ProvidersBusyError as e:
         error, retry_after = str(e), e.retry_after
     except Exception as e:  # provider 4xx, DB or embedding failure: report, don't crash the API
@@ -210,6 +212,18 @@ def run_agent(
         flagged=ctx.evidence.flagged,
         retrieved=retrieved,
     )
+
+
+def _execute(
+    ctx: ToolContext, call: ToolCall, trace: list[TraceStep], messages: list[dict[str, Any]]
+) -> None:
+    before = set(ctx.evidence.by_label)
+    t = time.perf_counter()
+    result, ok = run_tool(ctx, call.name, call.arguments)
+    new = [lab for lab in ctx.evidence.by_label if lab not in before]
+    ms = round((time.perf_counter() - t) * 1000, 1)
+    trace.append(TraceStep(call.name, call.arguments[:300], ok, ms, new))
+    messages.append({"role": "tool", "tool_call_id": call.id, "content": result})
 
 
 def _embed_tokens(embedder: Embedder) -> int:
@@ -267,6 +281,7 @@ def ask(question: str, *, conn: psycopg.Connection, chat=None, embedder=None, lo
         max_rounds=s.agent_max_rounds,
         max_tokens=s.agent_max_tokens,
         max_question_chars=s.max_question_chars,
+        seed_search=s.agent_seed_search,
     )
     if log:
         cost = estimate_cost(answer.usage, s.llm_price_in, s.llm_price_out, s.embed_price)

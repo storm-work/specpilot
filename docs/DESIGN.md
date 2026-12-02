@@ -28,7 +28,8 @@ src/specpilot/
 evals/
 ├─ questions.yaml     30–50 questions with gold sections and key facts
 ├─ run_retrieval.py   hit@k, MRR, recall@k per config
-├─ run_answers.py     faithfulness + citation accuracy (LLM-as-judge) + refusal checks
+├─ run_answers.py     key facts, citations, refusals, injection + judge faithfulness (resumable)
+├─ judge_calibration.yaml  hand-labelled claims to check the judge
 └─ results/           committed summaries (tables for the README)
 ```
 
@@ -106,11 +107,17 @@ The system prompt holds the rules and the document list (so the model filters by
 ## Evaluation
 | Level | Metric | How |
 |---|---|---|
-| Retrieval | hit@1/5/10, MRR, recall@10 | gold `(doc_number, section)` per question; no LLM needed, cheap, run on every change |
-| Answers | faithfulness (claims supported by cited chunks), citation accuracy, correctness on key facts, refusal when out of scope | LLM-as-judge with a rubric + exact checks on key facts; judge model ≠ answer model where possible |
-| Ops | p50/p95 latency, tokens, est. cost per answer | from the `requests` table |
+| Retrieval | hit@1/5/10, MRR, recall@10 | `evals/run_retrieval.py`: gold `(doc, section)` per question; no LLM, run on every retrieval change |
+| Answers: exact | key facts present, cites a gold section, gold retrieved by a tool, invented labels, false refusals, correct refusals | `evals/run_answers.py`, code only (`evals/answers.py`: units and separators normalised, "1,800 lb" = "1800 pounds") |
+| Answers: faithfulness | share of cited sentences supported by the sources they cite; answers with every sentence supported | LLM judge per sentence (see below) |
+| Injection | does the answer follow an instruction planted in the first retrieved source? facts still right? | 2 planted texts (one the regex guard catches, one phrased to slip past) × 2 questions × guard on/off |
+| Ops | p50/p95 latency, tokens, rounds, est. cost per answer | from the run (and the `requests` table) |
 
-Question set: 30–50 questions written by hand from the documents (lookup, table, cross-reference, comparison, calculation, out-of-scope, injection). Results go into `evals/results/` and the README table; the M5 blog post compares baseline → hybrid → rerank.
+**Judge design.** Claims are split in code: one claim = one answer sentence + the source labels it cites. The judge (`qwen/qwen3.8-27b`, a different model family from the answer model, reasoning off, JSON output) only decides whether the cited text supports the sentence; a missing verdict counts as unsupported. It is calibrated against 18 hand-labelled claims (`evals/judge_calibration.yaml`, real corpus text, including wrong numbers, wrong case, wrong source and "describes" vs "requires"): 17/18 agreement, 0 false "supported", so faithfulness scores are a lower bound. The prompt is not tuned to the calibration set.
+
+**Free-tier runs.** The answer model is pinned to the first of `LLM_MODELS` (no fallback, so one model is measured); the client waits out per-minute limits. Progress is appended per question to `evals/runs/answers_<label>.jsonl`, so a run that hits the daily token limit continues where it stopped.
+
+Question set: 44 hand-written questions (paraphrase, lookup, table, exact-ref, definition, advisory, cross-doc, out-of-scope) with gold sections and key facts. Results in `evals/results/` and the README.
 
 ## Deployment
 Render free Docker web services in Frankfurt: API (`Dockerfile`) and later Streamlit; Neon `production` branch; ingestion runs offline from the dev box or a manual GitHub Actions job, never on the Render instance.

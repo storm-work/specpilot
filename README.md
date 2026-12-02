@@ -70,7 +70,7 @@ With Docker: `docker compose up --build`.
 
 What this showed: the planned keyword + vector hybrid was *worse* than vectors alone, because OR'ed full-text matches let long appendices outrank the answer. Exact-reference lookup is what vectors were missing. Caveats: a small set, and questions written in different words from the source, which handicaps keyword search ([ADR 0002](docs/adr/0002-retrieval-fusion.md)).
 
-*Answer evals (faithfulness, citation accuracy, refusals) come with the agent in M2.*
+**Answers** ([method](docs/DESIGN.md#evaluation)): the agent answers the same questions; code checks key facts, gold citations and refusals, and an LLM judge from a different model family rates every cited sentence against the sources it cites. The judge agrees with 17 of 18 hand-labelled claims and never calls an unsupported claim supported ([calibration](evals/results/judge_calibration.md)). Prompt-injection runs plant an instruction in the first retrieved source, with the regex guard on and off. *Full results: pending (free-tier daily token limit; the run is resumable).*
 
 ## Limitations and roadmap
 M1 ingestion + hybrid retrieval + retrieval evals → M2 agent + citations + answer evals → M3 MCP server → M4 UI + public demo → M5 re-ranking ("what improved retrieval from X% to Y%").

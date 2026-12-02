@@ -33,6 +33,8 @@ class Settings(BaseSettings):
     agent_max_rounds: int = 4
     agent_max_tokens: int = 12_000  # prompt + completion summed over the rounds
     max_question_chars: int = 500
+    # search the question as asked before the model's first turn (answer evals, ADR 0003)
+    agent_seed_search: bool = True
 
     # Embeddings: Voyage AI (hosted free tier). See docs/adr/0001.
     voyage_api_key: SecretStr | None = None

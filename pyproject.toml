@@ -44,6 +44,10 @@ select = ["E", "F", "W", "I", "UP", "B", "SIM", "RUF"]
 # Standards text is full of these; they are intended, not look-alikes.
 allowed-confusables = ["–", "—", "×", "§"]
 
+[tool.ruff.lint.per-file-ignores]
+# report builders: Markdown table rows read better on one line
+"evals/*.py" = ["E501"]
+
 [tool.pytest.ini_options]
 testpaths = ["tests"]
 addopts = "-ra"

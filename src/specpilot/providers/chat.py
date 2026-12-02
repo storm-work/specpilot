@@ -6,6 +6,7 @@ fallback model has its own budget.
 """
 
 import json
+import re
 import time
 from collections.abc import Callable, Sequence
 from dataclasses import dataclass, field
@@ -77,12 +78,32 @@ class OpenAICompatChat:
     # gpt-oss models think before answering; "low" keeps tokens (and the free-tier budget) down.
     reasoning_effort: str | None = "low"
     temperature: float = 0.1
+    # e.g. {"type": "json_object"} for the eval judge
+    response_format: dict | None = None
+    # When every model is rate-limited: wait up to this many seconds (Retry-After) and try again,
+    # at most `max_waits` times. 0 for the API (answer 503 at once); evals set it to finish runs.
+    max_wait: float = 0.0
+    max_waits: int = 5
     client: httpx.Client | None = None
     sleep: Callable[[float], None] = time.sleep
     _skip: set[str] = field(default_factory=set, repr=False)  # models that failed in this run
 
     def complete(
         self, messages: Sequence[Message], tools: Sequence[dict] | None = None, *, max_tokens: int
+    ) -> ChatReply:
+        for attempt in range(self.max_waits + 1):
+            try:
+                return self._complete_once(messages, tools, max_tokens)
+            except ProvidersBusyError as e:
+                wait = e.retry_after if e.retry_after is not None else 20.0
+                if attempt == self.max_waits or not self.max_wait or wait > self.max_wait:
+                    raise
+                self.sleep(wait + 1.0)
+                self._skip.clear()
+        raise ChatError("unreachable")  # pragma: no cover
+
+    def _complete_once(
+        self, messages: Sequence[Message], tools: Sequence[dict] | None, max_tokens: int
     ) -> ChatReply:
         client = self.client or httpx.Client(timeout=self.timeout)
         errors: list[str] = []
@@ -98,8 +119,10 @@ class OpenAICompatChat:
                 if tools:
                     body["tools"] = list(tools)
                     body["tool_choice"] = "auto"
-                if self.reasoning_effort and "gpt-oss" in model:
+                if self.reasoning_effort and ("gpt-oss" in model or "qwen3" in model):
                     body["reasoning_effort"] = self.reasoning_effort
+                if self.response_format:
+                    body["response_format"] = self.response_format
                 try:
                     r = client.post(
                         f"{self.base_url}/chat/completions",
@@ -111,7 +134,8 @@ class OpenAICompatChat:
                     self._skip.add(model)
                     continue
                 if r.status_code == 429 or r.status_code >= 500:
-                    errors.append(f"{model}: {r.status_code}")
+                    # keep the reason: "tokens per day" means wait hours, not seconds
+                    errors.append(f"{model}: {r.status_code} {_limit_reason(r.text)}")
                     retry_after = _seconds(r.headers.get("retry-after")) or retry_after
                     self._skip.add(model)
                     continue
@@ -187,3 +211,10 @@ def make_chat() -> ChatModel:
         base_url=s.llm_base_url,
         reasoning_effort=s.llm_reasoning_effort,
     )
+
+
+def _limit_reason(body: str) -> str:
+    """Groq's 429 text names the limit ("tokens per minute (TPM)" / "per day (TPD)") and the
+    wait; keep that part, drop the organisation id."""
+    m = re.search(r"on (\w+ per \w+ \(\w+\)).*?(Please try again in [\w.]+)", body, re.S)
+    return f"{m.group(1)}; {m.group(2)}" if m else body[:160]

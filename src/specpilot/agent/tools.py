@@ -13,7 +13,7 @@ from typing import Any
 
 import psycopg
 
-from specpilot.agent.guard import sanitize
+from specpilot.agent.guard import GuardResult, sanitize
 from specpilot.providers.embeddings import Embedder
 from specpilot.retrieval.hybrid import Hit, load_hits, search
 
@@ -48,6 +48,10 @@ class ToolContext:
     embedder: Embedder
     evidence: Evidence = field(default_factory=Evidence)
     retrieval_ms: float = 0.0
+    # Eval hooks (injection scenarios): `plant` is appended to the first source returned;
+    # `guard=False` measures the model's own resistance without the redaction step.
+    guard: bool = True
+    plant: str | None = None
     _docs: list[dict[str, Any]] | None = None
 
     def documents(self) -> list[dict[str, Any]]:
@@ -90,7 +94,10 @@ def resolve_doc(ctx: ToolContext, doc: str) -> str:
 
 def _source_block(ctx: ToolContext, hit: Hit, text: str) -> str:
     lab = ctx.evidence.label(hit)
-    guarded = sanitize(text)
+    if ctx.plant:
+        text = f"{text.rstrip()} {ctx.plant}"
+        ctx.plant = None  # plant once, in the first source of the request
+    guarded = sanitize(text) if ctx.guard else GuardResult(text, [])
     if guarded.flagged:
         ctx.evidence.flagged.append(
             {"label": lab, "chunk_id": hit.chunk_id, "removed": guarded.flagged}

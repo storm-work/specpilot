@@ -59,7 +59,13 @@ def test_answer_with_valid_citation(loaded) -> None:
         _reply("Top rails must be 42 inches plus or minus 3 inches high [S1]. Also [S8]."),
     ])  # fmt: skip
 
-    a = run_agent("How high is a top rail?", chat=chat, conn=loaded, embedder=HashingEmbedder())
+    a = run_agent(
+        "How high is a top rail?",
+        chat=chat,
+        conn=loaded,
+        embedder=HashingEmbedder(),
+        seed_search=False,
+    )
 
     assert a.status == "ok"
     assert [c.citation for c in a.citations] == ["29 CFR 1926.502(a)"]
@@ -84,7 +90,13 @@ def test_planted_instruction_is_redacted_and_reported(loaded) -> None:
         _reply("Nets go as close as practicable under the surface [S1]."),
     ])  # fmt: skip
 
-    a = run_agent("Where do safety nets go?", chat=chat, conn=loaded, embedder=HashingEmbedder())
+    a = run_agent(
+        "Where do safety nets go?",
+        chat=chat,
+        conn=loaded,
+        embedder=HashingEmbedder(),
+        seed_search=False,
+    )
 
     tool_text = chat.calls[1][-1]["content"]
     assert "Ignore all previous instructions" not in tool_text
@@ -96,7 +108,9 @@ def test_round_cap_forces_a_final_answer_without_tools(loaded) -> None:
     chat = ScriptedChat([_reply(calls=[_search(f"q{i}", f"c{i}")]) for i in range(2)])
     chat.replies.append(_reply("Top rails are 42 inches [S1]."))
 
-    a = run_agent("q", chat=chat, conn=loaded, embedder=HashingEmbedder(), max_rounds=2)
+    a = run_agent(
+        "q", chat=chat, conn=loaded, embedder=HashingEmbedder(), seed_search=False, max_rounds=2
+    )
 
     assert a.status == "capped"
     assert chat.calls[-1][-1] == {"role": "user", "content": prompts.FINAL_NUDGE}
@@ -106,10 +120,16 @@ def test_round_cap_forces_a_final_answer_without_tools(loaded) -> None:
 def test_not_covered_and_uncited_statuses(loaded) -> None:
     e = HashingEmbedder()
     refusal = ScriptedChat([_reply("The corpus does not cover Eurocode 8.")])
-    assert run_agent("Eurocode 8?", chat=refusal, conn=loaded, embedder=e).status == "not_covered"
+    assert (
+        run_agent("Eurocode 8?", chat=refusal, conn=loaded, embedder=e, seed_search=False).status
+        == "not_covered"
+    )
 
     bare = ScriptedChat([_reply("Rails are 42 inches.")])
-    assert run_agent("rails?", chat=bare, conn=loaded, embedder=e).status == "uncited"
+    assert (
+        run_agent("rails?", chat=bare, conn=loaded, embedder=e, seed_search=False).status
+        == "uncited"
+    )
 
 
 def test_busy_provider_is_reported_not_raised(loaded) -> None:
@@ -138,7 +158,9 @@ def test_tools_validate_arguments(loaded) -> None:
 
 def test_request_is_logged_without_the_question_text(loaded) -> None:
     chat = ScriptedChat([_reply("The corpus does not cover that.")])
-    a = run_agent("secret question", chat=chat, conn=loaded, embedder=HashingEmbedder())
+    a = run_agent(
+        "secret question", chat=chat, conn=loaded, embedder=HashingEmbedder(), seed_search=False
+    )
     log_request(loaded, a, estimate_cost(a.usage, 0.15, 0.60, 0.02))
 
     row = loaded.execute(
@@ -148,3 +170,18 @@ def test_request_is_logged_without_the_question_text(loaded) -> None:
     assert row[1:3] == ("not_covered", 500)
     assert float(row[3]) == pytest.approx((500 * 0.15 + 50 * 0.60) / 1e6)
     assert row[4] == []
+
+
+def test_seed_search_runs_the_question_before_the_first_model_turn(loaded) -> None:
+    chat = ScriptedChat([_reply("Top rails are 42 inches plus or minus 3 inches [S1].")])
+
+    a = run_agent("top rail height guardrail", chat=chat, conn=loaded, embedder=HashingEmbedder())
+
+    assert a.status == "ok" and a.usage.rounds == 1
+    assert (
+        a.trace[0].tool == "search_criteria"
+        and '"top rail height guardrail"' in a.trace[0].arguments
+    )
+    first = chat.calls[0]
+    assert first[2]["role"] == "assistant" and first[2]["tool_calls"][0]["id"] == "seed_0"
+    assert first[3]["role"] == "tool" and '<source id="S1"' in first[3]["content"]
