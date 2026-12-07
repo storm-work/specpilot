@@ -17,10 +17,10 @@ WORKDIR /app
 
 # Dependencies first (better layer caching)
 COPY pyproject.toml uv.lock ./
-RUN uv sync --frozen --no-dev --no-install-project
+RUN uv sync --frozen --no-default-groups --no-install-project
 
 COPY src ./src
-RUN uv sync --frozen --no-dev
+RUN uv sync --frozen --no-default-groups
 
 USER appuser
 EXPOSE 8000

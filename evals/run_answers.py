@@ -333,7 +333,8 @@ def main() -> int:
     out = ROOT / "evals" / "results" / f"answers_{args.label}.md"
     out.write_text(md, encoding="utf-8")
     print(md)
-    print(f"-> {out.relative_to(ROOT)}  ({len(scores)}/{len(jobs)} done; re-run to continue)")
+    more = "; re-run to continue" if len(scores) < len(jobs) else ""
+    print(f"-> {out.relative_to(ROOT)}  ({len(scores)}/{len(jobs)} done{more})")
     return 0
 
 

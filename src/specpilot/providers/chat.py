@@ -15,6 +15,8 @@ from typing import Any, Protocol
 import httpx
 
 Message = dict[str, Any]
+# Groq 400s for model output it could not parse (bad tool call or bad text)
+_GENERATION_FAILED = re.compile(r"tool_use_failed|output_parse_failed")
 
 
 class ChatError(RuntimeError):
@@ -124,11 +126,9 @@ class OpenAICompatChat:
                 if self.response_format:
                     body["response_format"] = self.response_format
                 try:
-                    r = client.post(
-                        f"{self.base_url}/chat/completions",
-                        json=body,
-                        headers={"Authorization": f"Bearer {self.api_key}"},
-                    )
+                    r = self._post(client, body)
+                    if r.status_code == 400 and _GENERATION_FAILED.search(r.text):
+                        r = self._post(client, body)  # a sampling glitch: one retry, same model
                 except httpx.TransportError as e:
                     errors.append(f"{model}: {type(e).__name__}")
                     self._skip.add(model)
@@ -140,11 +140,11 @@ class OpenAICompatChat:
                     self._skip.add(model)
                     continue
                 if r.status_code >= 400:
-                    # Bad key, bad request, or the model produced an invalid tool call
-                    # (Groq answers 400 `tool_use_failed`): not fixed by another model's quota,
-                    # but a different model may well get the tool call right.
-                    if r.status_code == 400 and "tool_use_failed" in r.text:
-                        errors.append(f"{model}: tool_use_failed")
+                    # Bad key, bad request, or the model produced output Groq could not parse
+                    # (400 `tool_use_failed` / `output_parse_failed`, already retried once):
+                    # another model may well get it right.
+                    if r.status_code == 400 and (m := _GENERATION_FAILED.search(r.text)):
+                        errors.append(f"{model}: {m.group(0)}")
                         continue
                     raise ChatError(f"{model} {r.status_code}: {r.text[:300]}")
                 return _parse(r.json(), model)
@@ -152,6 +152,13 @@ class OpenAICompatChat:
             if self.client is None:
                 client.close()
         raise ProvidersBusyError("all models busy: " + "; ".join(errors), retry_after)
+
+    def _post(self, client: httpx.Client, body: dict[str, Any]) -> httpx.Response:
+        return client.post(
+            f"{self.base_url}/chat/completions",
+            json=body,
+            headers={"Authorization": f"Bearer {self.api_key}"},
+        )
 
 
 def _seconds(value: str | None) -> float | None:

@@ -18,13 +18,18 @@ corpus/sources.yaml → fetch → parse (pymupdf) → chunk (section-aware) → 
 ```
 src/specpilot/
 ├─ config.py          settings (.env / environment)
-├─ api.py             FastAPI app
+├─ api.py             FastAPI app (/api/ask, /api/documents, /api/info)
+├─ ratelimit.py       per-visitor and global sliding-window limits for /api/ask
 ├─ ingest/            fetch, parse, chunk, embed (CLI: `uv run specpilot ingest`)
 ├─ store/             schema (Alembic migrations), repositories
 ├─ retrieval/         keyword, vector, hybrid (RRF), later rerank
 ├─ providers/         Embedder + ChatModel protocols; voyage, jina, openai_compat
 ├─ agent/             tool loop, tools, prompts, guards, citations
-└─ mcp_server.py      FastMCP server exposing the same tools
+└─ mcp_server.py      MCP server (SDK 2.x MCPServer) exposing the same tools
+ui/
+├─ app.py             Streamlit page (thin client of the API)
+├─ specpilot_ui.py    API client + formatting, no Streamlit (unit-tested)
+└─ Dockerfile         UI image: only the `ui` dependency group
 evals/
 ├─ questions.yaml     30–50 questions with gold sections and key facts
 ├─ run_retrieval.py   hit@k, MRR, recall@k per config
@@ -100,9 +105,19 @@ The system prompt holds the rules and the document list (so the model filters by
 | `uv run specpilot ask "…" [--trace] [--json] [--no-log]` | answer from the terminal |
 | `POST /api/ask {"question": "…"}` | answer + citations + trace + usage; 422 bad question, 503 busy, 502 error (no internal details) |
 
+## MCP server (M3) · `src/specpilot/mcp_server.py`, [ADR 0004](adr/0004-mcp-server.md)
+The agent's three read-only tools over MCP (official SDK 2.x, `MCPServer`), as thin wrappers around the same functions in `agent/tools.py`: same validation, limits and injection guard. No `ask` tool: the client brings its own model, and a public server shouldn't spend the demo's LLM quota. Clients cite the `citation` attribute; `S#` ids are local to one tool result.
+
+| Command | Does |
+|---|---|
+| `uv run specpilot mcp` | stdio server (Claude Desktop, IDEs) |
+| `uv run specpilot mcp --http [--port 8001]` | stateless streamable HTTP at `/mcp` |
+
+Tested through the SDK's own client (`tests/test_mcp.py`): in-process against a throwaway schema (tool list, schemas, results, guard, error results) and the `specpilot mcp` entry point as a stdio subprocess.
+
 ## Safety
 - **Prompt injection:** document text reaches the model only inside `<source>` blocks in tool results, never in the system role; the system prompt says source text is content, not instructions. `agent/guard.py` replaces sentences with instruction-like phrases ("ignore all previous instructions", role tags, "you are now") with `[removed: instruction-like text]` and reports them in the answer (`flagged`). Checked on the whole corpus: 0 of 1,765 chunks flagged (after narrowing one pattern that hit "respond with force" in UFS 4-010-01). Tools are read-only with validated arguments, so the worst case is a wrong sentence, never an action.
-- **Limits:** question ≤ 500 characters; caps on rounds and tokens; the question text is not stored. Per-IP rate limits arrive with the public deploy (M4).
+- **Limits:** question ≤ 500 characters; caps on rounds and tokens; the question text is not stored. Rate limits on `/api/ask`: 3 per visitor per minute, 30 per day, 200 per day in total → 429 + `Retry-After` (`ratelimit.py`, details in [DEPLOY.md](DEPLOY.md)).
 
 ## Evaluation
 | Level | Metric | How |
@@ -120,4 +135,6 @@ The system prompt holds the rules and the document list (so the model filters by
 Question set: 44 hand-written questions (paraphrase, lookup, table, exact-ref, definition, advisory, cross-doc, out-of-scope) with gold sections and key facts. Results in `evals/results/` and the README.
 
 ## Deployment
-Render free Docker web services in Frankfurt: API (`Dockerfile`) and later Streamlit; Neon `production` branch; ingestion runs offline from the dev box or a manual GitHub Actions job, never on the Render instance.
+Render free Docker web services in Frankfurt (`render.yaml`): API (`Dockerfile`) and Streamlit UI (`ui/Dockerfile`); Neon `production` branch; ingestion runs offline from the dev box, never on the Render instance. `deploy.yml` deploys a commit only after CI and both image builds pass, waits for `/api/info` to report it, and smoke-tests without spending AI quota. Steps: [DEPLOY.md](DEPLOY.md).
+
+**UI ↔ API.** The UI is a thin client: no database, no keys. Because it calls the API from its own server, the API would see one address for every visitor; the UI therefore sends the visitor's address in `X-SpecPilot-Client`, which the API trusts only together with the shared `UI_API_TOKEN` (constant-time compare). The global daily cap protects the free quotas even if per-visitor keys are spoofed.

@@ -1,14 +1,17 @@
 """HTTP API: health, info, and POST /api/ask (the agent)."""
 
+import math
 import os
+import threading
 from typing import Any
 
-from fastapi import FastAPI, HTTPException
+from fastapi import FastAPI, HTTPException, Request
 from fastapi.responses import JSONResponse
 from pydantic import BaseModel, Field
 
 from specpilot import __version__
 from specpilot.config import get_settings
+from specpilot.ratelimit import RateLimited, RateLimiter, Rule, client_key
 
 app = FastAPI(
     title="SpecPilot",
@@ -36,17 +39,76 @@ def info() -> dict[str, object]:
     }
 
 
+@app.get("/api/documents", tags=["meta"])
+def documents() -> list[dict[str, Any]]:
+    """The corpus: one row per document (binding = mandatory criteria, else advisory)."""
+    from specpilot.store.db import connect
+
+    with connect() as conn:
+        rows = conn.execute(
+            "SELECT doc_number, title, edition, binding, url, chunk_count FROM documents"
+            " ORDER BY doc_number"
+        ).fetchall()
+    keys = ("doc_number", "title", "edition", "binding", "url", "chunks")
+    return [dict(zip(keys, r, strict=True)) for r in rows]
+
+
+_limiter: RateLimiter | None = None
+_limiter_lock = threading.Lock()
+
+
+def get_limiter() -> RateLimiter:
+    global _limiter
+    with _limiter_lock:
+        if _limiter is None:
+            s = get_settings()
+            _limiter = RateLimiter(
+                [
+                    Rule(s.rate_client_per_minute, 60, "client"),
+                    Rule(s.rate_client_per_day, 86_400, "client"),
+                    Rule(s.rate_global_per_day, 86_400, "global"),
+                ]
+            )
+        return _limiter
+
+
+def set_limiter(limiter: RateLimiter | None) -> None:
+    """Tests: replace the limiter (None = rebuild from settings on the next request)."""
+    global _limiter
+    _limiter = limiter
+
+
 class AskRequest(BaseModel):
     question: str = Field(min_length=1, max_length=2000)  # the agent enforces the real limit
 
 
 @app.post("/api/ask", tags=["agent"])
-def ask_endpoint(req: AskRequest) -> Any:
-    """Answer with [S#] citations, the tool trace and usage. 503 + Retry-After when every
-    model is rate-limited. (Per-IP rate limits arrive with the public deploy, M4.)"""
+def ask_endpoint(req: AskRequest, request: Request) -> Any:
+    """Answer with [S#] citations, the tool trace and usage. 429 + Retry-After over the
+    per-client or daily limit; 503 + Retry-After when every model is rate-limited."""
     from specpilot.agent.guard import QuestionError
     from specpilot.agent.loop import ask
     from specpilot.store.db import connect
+
+    token = get_settings().ui_api_token
+    key = client_key(
+        dict(request.headers),
+        request.client.host if request.client else None,
+        ui_token=token.get_secret_value() if token else None,
+    )
+    try:
+        get_limiter().hit(key)
+    except RateLimited as e:
+        detail = (
+            "The demo's question budget for today is used up; please try again later."
+            if e.scope == "global"
+            else "Too many questions; please wait a moment."
+        )
+        return JSONResponse(
+            {"detail": detail, "scope": e.scope},
+            status_code=429,
+            headers={"Retry-After": str(max(1, math.ceil(e.retry_after)))},
+        )
 
     try:
         with connect() as conn:

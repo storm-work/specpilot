@@ -15,6 +15,7 @@ dependencies = [
     "psycopg[binary]>=3.3.9",
     "alembic>=1.20.1",
     "sqlalchemy>=2.1.9",
+    "mcp>=2.3",
 ]
 
 [project.scripts]
@@ -26,6 +27,14 @@ dev = [
     "httpx>=0.28",
     "ruff>=0.8",
 ]
+ui = [
+    "streamlit>=1.50",
+    "httpx>=0.28",
+]
+
+[tool.uv]
+# The API image installs neither (Dockerfile: --no-default-groups); the UI image only `ui`.
+default-groups = ["dev", "ui"]
 
 [build-system]
 requires = ["hatchling"]
@@ -37,7 +46,7 @@ packages = ["src/specpilot"]
 [tool.ruff]
 line-length = 100
 target-version = "py312"
-src = ["src", "tests"]
+src = ["src", "tests", "ui"]
 
 [tool.ruff.lint]
 select = ["E", "F", "W", "I", "UP", "B", "SIM", "RUF"]

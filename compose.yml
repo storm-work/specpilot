@@ -25,3 +25,14 @@ services:
       VOYAGE_API_KEY: ${VOYAGE_API_KEY:-}
     ports:
       - "8000:8000"
+
+  ui:
+    build:
+      context: .
+      dockerfile: ui/Dockerfile
+    depends_on:
+      - api
+    environment:
+      SPECPILOT_API_URL: http://api:8000
+    ports:
+      - "8501:8501"

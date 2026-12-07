@@ -158,6 +158,13 @@ def cmd_ask(args: argparse.Namespace) -> int:
     return 0
 
 
+def cmd_mcp(args: argparse.Namespace) -> int:
+    from specpilot import mcp_server
+
+    mcp_server.main(http=args.http, host=args.host, port=args.port)
+    return 0
+
+
 def main(argv: list[str] | None = None) -> int:
     # Windows consoles default to cp1252; document text contains §, —, ×.
     for stream in (sys.stdout, sys.stderr):
@@ -196,6 +203,12 @@ def main(argv: list[str] | None = None) -> int:
     p.add_argument("--json", action="store_true", help="print the full answer as JSON")
     p.add_argument("--no-log", action="store_true", help="don't write to the requests table")
     p.set_defaults(func=cmd_ask)
+
+    p = sub.add_parser("mcp", help="run the MCP server (stdio, or --http for streamable HTTP)")
+    p.add_argument("--http", action="store_true", help="streamable HTTP at /mcp instead of stdio")
+    p.add_argument("--host", default="127.0.0.1")
+    p.add_argument("--port", type=int, default=8001)
+    p.set_defaults(func=cmd_mcp)
 
     args = parser.parse_args(argv)
     return int(args.func(args))

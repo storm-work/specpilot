@@ -38,20 +38,24 @@ New project; not a re-implementation of client or employer work (PMtech's AI too
 | # | Milestone | Done? | Date |
 |---|---|---|---|
 | M0 | Scaffold: FastAPI skeleton, CI, Dockerfile, docs | ☑ | 1 Dec 2026 |
-| M1 | Corpus manifest + download → PDF parsing → section-aware chunking → embeddings → hybrid retrieval + **eval baseline** (hit@k, MRR) | ☐ | |
-| M2 | Agent with tools + citations + injection guard + cost/latency logging; answer evals (faithfulness, citation accuracy) | ☐ | |
-| M3 | MCP server (same tools) + a test with an MCP client | ☐ | |
+| M1 | Corpus manifest + download → PDF parsing → section-aware chunking → embeddings → hybrid retrieval + **eval baseline** (hit@k, MRR) | ☑ | 2 Dec 2026 |
+| M2 | Agent with tools + citations + injection guard + cost/latency logging; answer evals (faithfulness, citation accuracy) | ☑ | 5 Dec 2026 |
+| M3 | MCP server (same tools) + a test with an MCP client | ☑ | 5 Dec 2026 |
 | M4 | Streamlit UI + Docker/CI green + README with eval table + Render deploy | ☐ | |
 | M5 | Re-ranking as the measured improvement · video · blog post · CV/LinkedIn sync | ☐ | |
 | M6 | (later) React UI on Cloudflare Pages | ☐ | |
 
 ## Status / next steps *(update at the end of every session)*
-- **Last session (1–2 Dec 2026):** `Continue project`, M1 slice 1 (corpus → parse → chunk). Done:
-  - CLI `uv run specpilot fetch|parse` (`src/specpilot/cli.py`, `ingest/`). Fetch verifies/records sha256 in `corpus/sources.yaml`; parse writes `data/local/chunks.jsonl` (git-ignored).
-  - Corpus frozen at **12 documents, 1,765 chunks, ~270k tokens**: OSHA 1926 E, L, M, P, Q, R, X via the eCFR API (`ingest/ecfr.py`, citations like `1926.502(d)(16)`) · UFC 1-200-01, 3-101-01, 3-301-01 via WBDG **Export → JSON** zips saved by hand (`ingest/wbdg.py`) · UFS 3-600-01, 4-010-01 as PDFs saved by hand (`ingest/pdf_ufc.py`), `binding: false` (UFS are advisory).
-  - Findings (in ADR 0001): wbdg.org is a JS app, current UFCs have no PDF, don't scrape its private API; UFC 3-600-01 and 4-010-01 have no export (only the UFS PDFs); fema.gov returns 403 → FEMA left out for now. PyMuPDF is AGPL (fine for a public repo).
-  - Config accepts `GROQ_API_KEY` as an alias of `LLM_API_KEY`. Neon `dev` URL, Voyage and Groq keys are in `.env`; repo `storm-work/specpilot` exists.
-  - 28 tests, ruff clean. `httpx2` checked: genuine (pydantic/httpx2, by httpx's author); switch deferred, warning only.
-- **Next (M1 slice 2):** Alembic schema on Neon `dev` (`documents`, `chunks` with generated `tsvector` + `vector(1024)` HNSW, upsert by `chunk_id`) → `specpilot load` with Voyage embeddings (batched, back-off; embed text = doc number + section path + heading + text) → hybrid search (keyword + vector + RRF, exact-id match on section paths) → 30–50 eval questions with gold sections (include "is this mandatory?" UFS questions) → baseline hit@k / MRR in `evals/results/`.
-- **Known gaps:** UFS 4-010-01 appendix tables are plain text; UFC figures (images) not ingested; WBDG page links (`url:`) for the 3 UFC entries are still empty (Alex to paste via "Copy link").
-- **Open questions for Alex:** none blocking. Optional: more UFC exports later (candidates listed in `sources.yaml`).
+- **Where it stands (wrap-up 6 Dec 2026):** M0–M3 done. Committed up to M2 slice 2 (`2455e4b`); **uncommitted: M2 results + M3** (commit message given in the 5 Dec session: "M2 results + M3: seed-search eval comparison, MCP server over the agent's tools"). 70 tests, ruff clean.
+- **Numbers (for README / CV):**
+  - Retrieval (42 questions, 12 docs): vector + exact references hit@1 88%, hit@5 100%, MRR 0.929 (ADR 0002).
+  - Answers, seed search on (default), `gpt-oss-120b`, judge `qwen/qwen3.8-27b` (17/18 calibration, 0 false "supported"): key facts 90%, gold cited 100%, gold retrieved 100%, cited sentences supported 86%, fully faithful answers 79%, wrong refusals 0, out-of-scope refused 2/2, invented labels 0, injection followed 0/8, 2.4K tokens and 1.9 s p50 per answer, ~$0.0004 at list prices. Seed off for comparison: 79% / 83% / 86% / 84% / 69%, 3 wrong refusals, 3.8K tokens.
+- **Built so far:** corpus 12 docs / 1,765 chunks (OSHA 1926 E, L, M, P, Q, R, X; UFC 1-200-01, 3-101-01, 3-301-01; UFS 3-600-01, 4-010-01 advisory) → Neon pgvector + Voyage `voyage-4-lite` → retrieval (vector + exact refs, RRF) → agent (own tool loop, seed search, `[S#]` labels checked in code, regex guard, request log) → `POST /api/ask`, CLI `ask` → MCP server (`specpilot mcp`, stdio + streamable HTTP; mcp SDK 2.3 `MCPServer`; retrieval tools only, ADR 0004) → evals (`evals/run_retrieval.py`, `evals/run_answers.py`, resumable).
+- **M4 slice 1 done (7 Dec 2026, uncommitted):** rate limits on `/api/ask` (`ratelimit.py`: 3/min + 30/day per visitor, 200/day global, 429 + Retry-After; UI passes the visitor address with a shared `UI_API_TOKEN`), `GET /api/documents`, Streamlit UI (`ui/app.py` + tested helpers `ui/specpilot_ui.py`; `ui` uv group, default for dev, excluded from the API image), `ui/Dockerfile`, `render.yaml` (2 services, auto-deploy off), `deploy.yml` (hooks after CI + Docker, smoke test without AI calls), `docs/DEPLOY.md`. 79 tests. Checked live against Neon `dev`: answer + links + trace render, 429 works, Streamlit health ok.
+- **Next (M4 slice 2, needs Alex):** Neon `production`: `migrate` + `load` (Voyage card makes it minutes) → Render Blueprint + secrets → GitHub secrets/variables for `deploy.yml` (DEPLOY.md §1–3) → verify which `X-Forwarded-For` hop Render gives the UI → README GIF + architecture diagram, live link. Decide MCP over HTTP (probably not public). Then M5: re-ranking aimed at faithfulness (remaining failures: added details, "recommended" vs "required").
+- **Lessons:**
+  - Groq free tier: the daily token limit is a rolling 24 h window per org (IfcDelta's demo probably shares it). Run answer evals **once in one go** after the budget has rested; a retry loop starves itself (each attempt spends the refill on half a question).
+  - Voyage without a payment method: 3 requests/min, so searches can wait ~60 s. Adding a card (free tier still applies) lifts it; recommended before the public demo.
+  - mcp 2.x renamed FastMCP to `MCPServer` (`mcp.server.mcpserver`); `Client` from `mcp` connects in-process, over stdio or HTTP.
+- **Known gaps:** UFS 4-010-01 appendix tables are plain text; UFC figures not ingested; FEMA left out (fema.gov 403); OSHA documents have no document-level `url` (sidebar shows them unlinked; chunk links to eCFR work).
+- **Open questions for Alex:** is `storm-work/specpilot` public yet? That triggers the CV/LinkedIn milestone sync (PLAYBOOK §8). Optional: add a Voyage payment method.

@@ -1,0 +1,48 @@
+# Render Blueprint for the public demo: API + Streamlit UI (see docs/DEPLOY.md).
+# Create it with: Render dashboard → New → Blueprint → this repository.
+services:
+  - type: web
+    name: specpilot-api
+    runtime: docker
+    plan: free
+    region: frankfurt # close to the Neon database (EU)
+    dockerfilePath: ./Dockerfile
+    dockerContext: .
+    healthCheckPath: /health
+    # Deploys come from GitHub Actions (deploy.yml) through deploy hooks, only for commits whose CI passed.
+    autoDeployTrigger: "off"
+    envVars:
+      - key: APP_ENV
+        value: production
+      - key: DATABASE_URL # Neon `production` branch connection string, entered in the dashboard
+        sync: false
+      - key: LLM_API_KEY # Groq API key (secret)
+        sync: false
+      - key: VOYAGE_API_KEY # Voyage AI key (secret); query embeddings for every search
+        sync: false
+      - key: RATE_CLIENT_PER_MINUTE # questions per visitor
+        value: "3"
+      - key: RATE_CLIENT_PER_DAY
+        value: "30"
+      - key: RATE_GLOBAL_PER_DAY # all visitors together: keeps the free Groq/Voyage quotas safe
+        value: "200"
+      - key: UI_API_TOKEN # shared with the UI so it can pass each visitor's address
+        generateValue: true
+
+  - type: web
+    name: specpilot-ui
+    runtime: docker
+    plan: free
+    region: frankfurt
+    dockerfilePath: ./ui/Dockerfile
+    dockerContext: .
+    healthCheckPath: /_stcore/health
+    autoDeployTrigger: "off"
+    envVars:
+      - key: SPECPILOT_API_URL # the API's public address, e.g. https://specpilot-api.onrender.com
+        sync: false
+      - key: UI_API_TOKEN
+        fromService:
+          type: web
+          name: specpilot-api
+          envVarKey: UI_API_TOKEN

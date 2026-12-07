@@ -1,0 +1,93 @@
+name: Deploy (Render)
+
+# Deploys the API and the UI to Render, only for commits on main whose "CI (Python)" AND "Docker build"
+# runs both passed, then waits until Render reports that exact commit live and smoke-tests both.
+# Needs: secrets RENDER_DEPLOY_HOOK_API, RENDER_DEPLOY_HOOK_UI; variables API_URL, UI_URL (docs/DEPLOY.md).
+# Until those exist the workflow skips itself, so forks and fresh clones stay green.
+on:
+  workflow_run:
+    workflows: ["CI (Python)"]
+    types: [completed]
+    branches: [main]
+  workflow_dispatch:
+
+concurrency:
+  group: deploy
+  cancel-in-progress: false
+
+permissions:
+  actions: read
+  contents: read
+
+jobs:
+  deploy:
+    if: github.event_name == 'workflow_dispatch' || github.event.workflow_run.conclusion == 'success'
+    runs-on: ubuntu-latest
+    timeout-minutes: 40
+    environment:
+      name: production
+      url: ${{ vars.UI_URL }}
+    env:
+      HOOK_API: ${{ secrets.RENDER_DEPLOY_HOOK_API }}
+      HOOK_UI: ${{ secrets.RENDER_DEPLOY_HOOK_UI }}
+      API: ${{ vars.API_URL }}
+      UI: ${{ vars.UI_URL }}
+      SHA: ${{ github.event.workflow_run.head_sha || github.sha }}
+      GH_TOKEN: ${{ github.token }}
+    steps:
+      - name: Check configuration
+        id: config
+        run: |
+          if [ -n "$HOOK_API" ] && [ -n "$HOOK_UI" ] && [ -n "$API" ] && [ -n "$UI" ]; then
+            echo "ok=true" >> "$GITHUB_OUTPUT"
+          else
+            echo "::notice::Render deployment is not configured (see docs/DEPLOY.md). Skipping."
+          fi
+
+      - name: Wait for the Docker workflow on the same commit
+        if: steps.config.outputs.ok == 'true'
+        run: |
+          for i in $(seq 1 40); do
+            result=$(gh run list -R "$GITHUB_REPOSITORY" --workflow docker.yml --commit "$SHA" --json status,conclusion \
+              --jq '.[0] | "\(.status) \(.conclusion)"' || true)
+            echo "docker.yml: ${result:-not started}"
+            case "$result" in
+              "completed success") exit 0 ;;
+              completed*) echo "::error::The Docker workflow did not pass for $SHA; not deploying."; exit 1 ;;
+            esac
+            sleep 15
+          done
+          echo "::error::Timed out waiting for the Docker workflow."; exit 1
+
+      - name: Trigger the Render deploys of this exact commit
+        if: steps.config.outputs.ok == 'true'
+        run: |
+          for hook in "$HOOK_API" "$HOOK_UI"; do
+            case "$hook" in *\?*) url="$hook&ref=$SHA" ;; *) url="$hook?ref=$SHA" ;; esac
+            curl -fsS -X POST "$url" > /dev/null
+          done
+          echo "Deploys of $SHA requested."
+
+      - name: Wait until the API runs the commit (Render builds the image, ~5–10 min)
+        if: steps.config.outputs.ok == 'true'
+        run: |
+          for i in $(seq 1 80); do
+            live=$(curl -fsS --max-time 60 "$API/api/info" | jq -r '.commit // empty' || true)
+            echo "live commit: ${live:-unknown}"
+            [ "$live" = "$SHA" ] && exit 0
+            sleep 15
+          done
+          echo "::error::$SHA did not go live within 20 minutes; check the Render dashboard."; exit 1
+
+      - name: Smoke test (no AI calls, so it spends no quota)
+        if: steps.config.outputs.ok == 'true'
+        run: |
+          curl -fsS "$API/health"; echo
+          n=$(curl -fsS "$API/api/documents" | jq 'length')
+          echo "documents: $n"
+          [ "$n" -ge 1 ] || { echo "::error::The production database has no documents (run migrate + load)."; exit 1; }
+          for i in $(seq 1 40); do
+            curl -fsS --max-time 60 "$UI/_stcore/health" && echo && exit 0
+            sleep 15
+          done
+          echo "::error::The UI did not answer its health check."; exit 1

@@ -114,6 +114,25 @@ def test_chat_falls_back_to_next_model_and_parses_tool_calls() -> None:
     assert seen == ["big", "small", "small"]
 
 
+def test_chat_retries_once_when_groq_cannot_parse_the_output() -> None:
+    calls: list[str] = []
+    failed = '{"error":{"code":"output_parse_failed"}}'
+
+    def handler(request: httpx.Request) -> httpx.Response:
+        model = json.loads(request.read())["model"]
+        calls.append(model)
+        if len(calls) == 1:
+            return httpx.Response(400, text=failed)
+        return _completion(model, content="ok")
+
+    assert _chat(handler).complete([], max_tokens=10).content == "ok"
+    assert calls == ["big", "big"]
+
+    always = _chat(lambda r: httpx.Response(400, text=failed), models=["big"])
+    with pytest.raises(ProvidersBusyError, match="output_parse_failed"):
+        always.complete([], max_tokens=10)
+
+
 def test_chat_reports_busy_with_retry_after_and_raises_on_auth_errors() -> None:
     busy = _chat(lambda r: httpx.Response(429, headers={"retry-after": "20"}))
     with pytest.raises(ProvidersBusyError) as e:

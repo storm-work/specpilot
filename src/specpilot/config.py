@@ -36,6 +36,15 @@ class Settings(BaseSettings):
     # search the question as asked before the model's first turn (answer evals, ADR 0003)
     agent_seed_search: bool = True
 
+    # Rate limits on POST /api/ask (0 disables a rule). Per client: a burst and a day; global:
+    # the whole service per day, so visitors can't use up the free Groq/Voyage quotas.
+    rate_client_per_minute: int = 3
+    rate_client_per_day: int = 30
+    rate_global_per_day: int = 200
+    # Shared secret between the Streamlit UI and the API: with it, the UI may pass the
+    # visitor's address (X-SpecPilot-Client) so each visitor gets their own limit.
+    ui_api_token: SecretStr | None = None
+
     # Embeddings: Voyage AI (hosted free tier). See docs/adr/0001.
     voyage_api_key: SecretStr | None = None
     embedding_model: str = "voyage-4-lite"
