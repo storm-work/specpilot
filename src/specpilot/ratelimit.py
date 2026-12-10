@@ -65,7 +65,9 @@ class RateLimiter:
 IP_HEADERS = ("x-forwarded-for", "cf-connecting-ip", "true-client-ip", "x-real-ip")
 
 
-def peer_address(headers: dict[str, str], peer: str | None, source: str = "xff-last") -> str:
+def peer_address(
+    headers: dict[str, str], peer: str | None, source: str = "cf-connecting-ip"
+) -> str:
     """The caller's address as the hosting proxy reports it. `source` (CLIENT_IP_SOURCE):
     `xff-last` / `xff-first` = last / first `X-Forwarded-For` hop, or a header name such as
     `cf-connecting-ip`. Which one is trustworthy depends on the proxy chain; check it with
@@ -82,7 +84,11 @@ def peer_address(headers: dict[str, str], peer: str | None, source: str = "xff-l
 
 
 def client_key(
-    headers: dict[str, str], peer: str | None, *, ui_token: str | None, source: str = "xff-last"
+    headers: dict[str, str],
+    peer: str | None,
+    *,
+    ui_token: str | None,
+    source: str = "cf-connecting-ip",
 ) -> str:
     """Who is asking. The Streamlit UI calls the API from its own server, so it passes the
     visitor's address in `X-SpecPilot-Client`; that header counts only with the shared

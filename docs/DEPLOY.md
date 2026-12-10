@@ -60,11 +60,18 @@ Over a limit the API answers **429** with `Retry-After`; the UI shows the wait. 
 in memory (one instance) and reset on restart. The UI passes each visitor's address in
 `X-SpecPilot-Client`, trusted only with the shared `UI_API_TOKEN`.
 
-**Which header identifies a visitor** (`CLIENT_IP_SOURCE`, on both services): Render doesn't
-document its proxy headers, and Cloudflare sits in front of it. `GET /api/whoami` shows your own
-request's address headers. The right source is the one that shows your public address on every
-request and ignores a forged `X-Forwarded-For` / `CF-Connecting-IP` you send. The global daily
-cap protects the quotas whatever this is set to.
+**Which header identifies a visitor** (`CLIENT_IP_SOURCE`, on both services; default
+`cf-connecting-ip`). Render doesn't document its proxy headers; Cloudflare sits in front of it.
+Observed with `GET /api/whoami` (10 Dec 2026):
+
+| Source | What arrives | Usable? |
+|---|---|---|
+| `X-Forwarded-For` | `<client>, <Cloudflare edge>, <Render internal 10.x>`; a client's own value is kept in front | first hop forgeable, last hop changes per request |
+| `True-Client-IP` | the client; a forged value is overwritten | yes |
+| `CF-Connecting-IP` | the client; a request that sends its own is refused by Cloudflare (error 1000) | **yes (default)** |
+
+Re-check with `/api/whoami` if the hosting changes. The global daily cap protects the quotas
+whatever this is set to.
 
 **Voyage without a payment method makes answers slow.** Every search embeds the query, an
 answer makes 1–5 searches, and the limit is 3 requests per minute, so many answers wait about

@@ -29,7 +29,7 @@ services:
       - key: UI_API_TOKEN # shared with the UI so it can pass each visitor's address
         generateValue: true
       - key: CLIENT_IP_SOURCE # which proxy header identifies a visitor; check with /api/whoami
-        value: xff-last
+        value: cf-connecting-ip # set by Cloudflare in front of Render; can't be forged
 
   - type: web
     name: specpilot-ui

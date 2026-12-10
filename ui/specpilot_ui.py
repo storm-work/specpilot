@@ -16,7 +16,7 @@ API_URL = os.environ.get("SPECPILOT_API_URL", "http://127.0.0.1:8000").rstrip("/
 # API rate-limits each visitor rather than the UI server as a whole.
 UI_API_TOKEN = os.environ.get("UI_API_TOKEN", "")
 # Same meaning as the API's CLIENT_IP_SOURCE: xff-last, xff-first or a header name.
-CLIENT_IP_SOURCE = os.environ.get("CLIENT_IP_SOURCE", "xff-last").lower()
+CLIENT_IP_SOURCE = os.environ.get("CLIENT_IP_SOURCE", "cf-connecting-ip").lower()
 # The agent can take several model rounds; Render free instances also wake up slowly.
 TIMEOUT = httpx.Timeout(120.0, connect=60.0)
 

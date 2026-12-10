@@ -44,9 +44,11 @@ class Settings(BaseSettings):
     # Shared secret between the Streamlit UI and the API: with it, the UI may pass the
     # visitor's address (X-SpecPilot-Client) so each visitor gets their own limit.
     ui_api_token: SecretStr | None = None
-    # Where the caller's address comes from behind the hosting proxy: xff-last, xff-first or a
-    # header name (e.g. cf-connecting-ip). Check with GET /api/whoami (docs/DEPLOY.md).
-    client_ip_source: str = "xff-last"
+    # Where the caller's address comes from behind the hosting proxy: a header name, or
+    # xff-first / xff-last (X-Forwarded-For hops). Render sits behind Cloudflare, which sets
+    # CF-Connecting-IP and refuses requests that send their own (checked 10 Dec 2026 with
+    # GET /api/whoami, docs/DEPLOY.md). Without the header (locally): the socket peer.
+    client_ip_source: str = "cf-connecting-ip"
 
     # Embeddings: Voyage AI (hosted free tier). See docs/adr/0001.
     voyage_api_key: SecretStr | None = None

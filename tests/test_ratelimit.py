@@ -50,7 +50,11 @@ def test_client_key_trusts_the_ui_header_only_with_the_token() -> None:
     assert client_key(ui, "10.0.0.1", ui_token=None) == "10.0.0.1"
     # spoofed earlier hops are ignored: the last hop is the one the proxy added
     xff = {"X-Forwarded-For": "1.2.3.4, 198.51.100.9"}
-    assert client_key(xff, "10.0.0.1", ui_token=None) == "198.51.100.9"
+    assert client_key(xff, "10.0.0.1", ui_token=None, source="xff-last") == "198.51.100.9"
+    # default: Cloudflare's header; without it (locally) the socket peer, never the XFF
+    assert client_key(xff, "10.0.0.1", ui_token=None) == "10.0.0.1"
+    cf = {**xff, "CF-Connecting-IP": "203.0.113.9"}
+    assert client_key(cf, "10.0.0.1", ui_token=None) == "203.0.113.9"
     assert client_key({}, None, ui_token=None) == "unknown"
 
 
@@ -121,4 +125,4 @@ def test_address_source_is_configurable_and_whoami_echoes_it(monkeypatch) -> Non
     r = TestClient(api.app).get("/api/whoami", headers=h)
     body = r.json()
     assert body["headers"]["cf-connecting-ip"] == "203.0.113.7"
-    assert body["address"] == "172.68.1.1"  # default source: xff-last
+    assert body["address"] == "203.0.113.7"  # default source: cf-connecting-ip
