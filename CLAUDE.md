@@ -41,12 +41,12 @@ New project; not a re-implementation of client or employer work (PMtech's AI too
 | M1 | Corpus manifest + download → PDF parsing → section-aware chunking → embeddings → hybrid retrieval + **eval baseline** (hit@k, MRR) | ☑ | 2 Dec 2026 |
 | M2 | Agent with tools + citations + injection guard + cost/latency logging; answer evals (faithfulness, citation accuracy) | ☑ | 5 Dec 2026 |
 | M3 | MCP server (same tools) + a test with an MCP client | ☑ | 5 Dec 2026 |
-| M4 | Streamlit UI + Docker/CI green + README with eval table + Render deploy | ☐ | |
+| M4 | Streamlit UI + Docker/CI green + README with eval table + Render deploy | ☑ | 10 Dec 2026 |
 | M5 | Re-ranking as the measured improvement · video · blog post · CV/LinkedIn sync | ☐ | |
 | M6 | (later) React UI on Cloudflare Pages | ☐ | |
 
 ## Status / next steps *(update at the end of every session)*
-- **Where it stands (wrap-up 6 Dec 2026):** M0–M3 done. Committed up to M2 slice 2 (`2455e4b`); **uncommitted: M2 results + M3** (commit message given in the 5 Dec session: "M2 results + M3: seed-search eval comparison, MCP server over the agent's tools"). 70 tests, ruff clean.
+- **Where it stands (10 Dec 2026):** M0–M4 done. **Live:** UI https://specpilot-ui.onrender.com/ · API https://specpilot-api.onrender.com (Render free, Frankfurt; Neon `production`; deploys via `deploy.yml` after CI + Docker). Repo public: github.com/storm-work/specpilot. Answers ~1–2 s with Voyage card. Uncommitted: README live link + Mermaid architecture + known limitations. Missing for the quality bar: README GIF (Alex records).
 - **Numbers (for README / CV):**
   - Retrieval (42 questions, 12 docs): vector + exact references hit@1 88%, hit@5 100%, MRR 0.929 (ADR 0002).
   - Answers, seed search on (default), `gpt-oss-120b`, judge `qwen/qwen3.8-27b` (17/18 calibration, 0 false "supported"): key facts 90%, gold cited 100%, gold retrieved 100%, cited sentences supported 86%, fully faithful answers 79%, wrong refusals 0, out-of-scope refused 2/2, invented labels 0, injection followed 0/8, 2.4K tokens and 1.9 s p50 per answer, ~$0.0004 at list prices. Seed off for comparison: 79% / 83% / 86% / 84% / 69%, 3 wrong refusals, 3.8K tokens.

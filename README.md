@@ -6,7 +6,9 @@
 
 [![CI (Python)](https://github.com/storm-work/SpecPilot/actions/workflows/ci-python.yml/badge.svg)](https://github.com/storm-work/SpecPilot/actions/workflows/ci-python.yml) [![Docker build](https://github.com/storm-work/SpecPilot/actions/workflows/docker.yml/badge.svg)](https://github.com/storm-work/SpecPilot/actions/workflows/docker.yml)
 
-> 🚧 **Work in progress.** Retrieval and answers are measured (see [Evaluation](#evaluation)), the agent answers with checked citations, and the tools work over MCP. A Streamlit UI and the Render deploy setup are built; next: the public demo going live (M4).
+**▶ Live demo: [specpilot-ui.onrender.com](https://specpilot-ui.onrender.com/)** (free hosting: the first question after a quiet spell can take ~1 minute while it wakes up) · API: [specpilot-api.onrender.com/docs](https://specpilot-api.onrender.com/docs)
+
+> Retrieval and answers are measured (see [Evaluation](#evaluation)), the agent answers with checked citations, and the tools also work over MCP. Next: re-ranking aimed at faithfulness (M5).
 
 ## The problem
 Engineers and contractors lose hours searching long criteria documents: *"What guardrail height does OSHA require on scaffolds?"*, *"Which UFC section covers sprinklers in storage areas, and does another document say something different?"* Generic chatbots answer confidently and without sources. SpecPilot answers only from the documents, cites the exact section and page, says when the documents don't cover a question, and **publishes its accuracy numbers**.
@@ -33,7 +35,26 @@ Engineers and contractors lose hours searching long criteria documents: *"What g
 Each document is listed with source, edition, licence note and SHA-256 in [`corpus/sources.yaml`](corpus/sources.yaml); the files themselves are not stored in the repo. No copyrighted standards (ICC, ASCE, ASTM, ISO, Eurocodes) are ingested; the UFCs reference them, and only the DoD text is used.
 
 ## Architecture
-See [docs/DESIGN.md](docs/DESIGN.md) for the components, data model, tools and eval plan; [ADR 0001](docs/adr/0001-corpus-and-providers.md) for the corpus and providers; [ADR 0002](docs/adr/0002-retrieval-fusion.md) for the retrieval fusion; [ADR 0003](docs/adr/0003-agent-citations-and-guards.md) for the agent, citations and guards.
+```mermaid
+flowchart LR
+    subgraph offline["Offline (CLI, dev box)"]
+        S[corpus/sources.yaml] --> F[fetch + checksums] --> P[parse + section-aware chunks] --> E[embed<br/>Voyage voyage-4-lite]
+    end
+    subgraph render["Render (Docker, free tier)"]
+        UI[Streamlit UI] -- "HTTP + visitor address" --> API["FastAPI<br/>/api/ask · rate limits"]
+        API --> A["Agent loop<br/>seed search · caps · fallback"]
+        MCP[MCP server<br/>stdio / HTTP] --> T
+        A --> T["Tools: search_criteria ·<br/>get_section · list_documents"]
+        T --> G[injection guard]
+        A --> C["citation check<br/>[S#] must come from this request"]
+    end
+    E --> DB[("Neon Postgres<br/>pgvector + tsvector<br/>request log")]
+    T -- "vector + exact refs, RRF" --> DB
+    A <-- "tool calls" --> LLM["Groq<br/>gpt-oss-120b → 20b"]
+    Clients[Claude Desktop / IDE agents] --> MCP
+```
+
+See [docs/DESIGN.md](docs/DESIGN.md) for the components, data model, tools and eval plan; [ADR 0001](docs/adr/0001-corpus-and-providers.md) for the corpus and providers; [ADR 0002](docs/adr/0002-retrieval-fusion.md) for the retrieval fusion; [ADR 0003](docs/adr/0003-agent-citations-and-guards.md) for the agent, citations and guards; [ADR 0004](docs/adr/0004-mcp-server.md) for the MCP server; [DEPLOY.md](docs/DEPLOY.md) for hosting and the public-demo limits.
 
 ## Tech stack
 | Layer | Tech |
@@ -104,7 +125,13 @@ What this showed: the planned keyword + vector hybrid was *worse* than vectors a
 What this showed: the model's own rewritten queries were the weak link, not retrieval. Searching the question as asked first fixed every retrieval miss and wrong refusal, and halved the rounds and tokens. **Prompt injection:** 0 of 8 runs followed an instruction planted in a retrieved source, including the disguised one with the regex guard off. Remaining failures are faithfulness, not retrieval: an answer adds a detail the source doesn't state, or calls a requirement "recommended" (see the reports' "Failures to read").
 
 ## Limitations and roadmap
-M1 ingestion + hybrid retrieval + retrieval evals → M2 agent + citations + answer evals → M3 MCP server → M4 UI + public demo → M5 re-ranking ("what improved retrieval from X% to Y%").
+✅ M1 ingestion + hybrid retrieval + retrieval evals → ✅ M2 agent + citations + answer evals → ✅ M3 MCP server → ✅ M4 UI + public demo → M5 faithfulness: longer or query-centred search excerpts and re-ranking, each measured with the answer evals → M6 React UI.
+
+Known limitations:
+- **Search excerpts are cut at 900 characters** and the model rarely opens the full section, so a fact late in a long paragraph can be missed (e.g. the 25 ft ladder spacing in 1926.651(c)); first target for M5.
+- **Not every source is in:** UFC figures and the appendix tables of UFS 4-010-01 (plain text only); FEMA guides are left out (the site blocks automated downloads).
+- **Public demo:** free hosting sleeps when idle; questions are rate-limited per visitor and per day so the free AI quotas last ([DEPLOY.md](docs/DEPLOY.md)).
+- Answers come from an LLM and can be wrong; always read the cited section. Not legal or engineering advice.
 
 ## Licence
 MIT (code) · Corpus documents are US government works in the public domain · Built by [Alex Neborachko](https://linkedin.com/in/alex-neborachko)
