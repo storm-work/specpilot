@@ -2,7 +2,7 @@
 
 > Ask questions about public building criteria and get answers with section-level citations, from an agent whose retrieval and answers are measured by evals.
 
-<!-- ![demo](docs/demo.gif)  (added in M4) -->
+![SpecPilot demo: a question answered with a checked citation, its sources and the agent trace](docs/demo.gif)
 
 [![CI (Python)](https://github.com/storm-work/SpecPilot/actions/workflows/ci-python.yml/badge.svg)](https://github.com/storm-work/SpecPilot/actions/workflows/ci-python.yml) [![Docker build](https://github.com/storm-work/SpecPilot/actions/workflows/docker.yml/badge.svg)](https://github.com/storm-work/SpecPilot/actions/workflows/docker.yml)
 
