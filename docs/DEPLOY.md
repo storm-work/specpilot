@@ -61,5 +61,12 @@ in memory (one instance) and reset on restart. The UI passes each visitor's addr
 `X-SpecPilot-Client`, trusted only with the shared `UI_API_TOKEN`; direct API callers are keyed
 by the last `X-Forwarded-For` hop (the one Render's proxy adds).
 
+**Voyage without a payment method makes answers slow.** Every search embeds the query, an
+answer makes 1–5 searches, and the limit is 3 requests per minute, so many answers wait about
+a minute and two visitors at once can pass the UI's 2-minute timeout. A payment method lifts
+the limit (the free token allowance still applies); then remove `VOYAGE_RPM` / `VOYAGE_TPM`.
+The API shares one embedder per process with a query cache, so repeated questions (e.g. the
+UI's examples) cost no embedding request.
+
 The free instances sleep after 15 minutes without traffic; the first request then takes
 30–60 s (the UI waits up to 60 s to connect).

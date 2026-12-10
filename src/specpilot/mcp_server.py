@@ -10,7 +10,6 @@ model, and a public server doesn't spend its LLM quota on other people's questio
 """
 
 from collections.abc import Callable
-from functools import lru_cache
 from typing import Annotated, Any
 
 import psycopg
@@ -34,11 +33,10 @@ _READ_ONLY = ToolAnnotations(read_only_hint=True, idempotent_hint=True, open_wor
 _DESCRIPTIONS = {s["function"]["name"]: s["function"]["description"] for s in tools.SCHEMAS}
 
 
-@lru_cache
 def _default_embedder() -> Embedder:
-    from specpilot.providers.embeddings import make_embedder
+    from specpilot.providers.embeddings import shared_embedder
 
-    return make_embedder()
+    return shared_embedder()
 
 
 def _default_connect() -> psycopg.Connection:

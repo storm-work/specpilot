@@ -270,14 +270,14 @@ def ask(question: str, *, conn: psycopg.Connection, chat=None, embedder=None, lo
     """Production wiring: settings → providers → run → log."""
     from specpilot.config import get_settings
     from specpilot.providers.chat import make_chat
-    from specpilot.providers.embeddings import make_embedder
+    from specpilot.providers.embeddings import shared_embedder
 
     s = get_settings()
     answer = run_agent(
         question,
         chat=chat or make_chat(),
         conn=conn,
-        embedder=embedder or make_embedder(),
+        embedder=embedder or shared_embedder(),
         max_rounds=s.agent_max_rounds,
         max_tokens=s.agent_max_tokens,
         max_question_chars=s.max_question_chars,

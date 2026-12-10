@@ -79,3 +79,31 @@ def test_api_ask_returns_429_with_retry_after(monkeypatch) -> None:
     assert second.status_code == 429
     assert 59 <= int(second.headers["retry-after"]) <= 60
     assert second.json()["scope"] == "client"
+
+
+def test_query_cache_reuses_vectors_and_passes_documents_through() -> None:
+    from specpilot.providers.embeddings import QueryCache
+
+    calls: list[tuple[list[str], str]] = []
+
+    class _Inner:
+        def embed(self, texts, input_type):
+            calls.append((list(texts), input_type))
+            return [[float(len(t))] for t in texts]
+
+    cache = QueryCache(_Inner(), size=2)
+    assert cache.embed(["Top rail  height?"], "query") == [[17.0]]
+    assert cache.embed(["top rail height?"], "query") == [[17.0]]  # same after normalising
+    assert cache.embed(["a", "top rail height?"], "query") == [[1.0], [17.0]]
+    cache.embed(["doc"], "document")
+    cache.embed(["doc"], "document")  # documents are never cached
+    assert calls == [
+        (["Top rail  height?"], "query"),
+        (["a"], "query"),
+        (["doc"], "document"),
+        (["doc"], "document"),
+    ]
+    assert cache.hits == 2
+    cache.embed(["b"], "query")  # size 2: the least recently used ("top rail") goes
+    cache.embed(["top rail height?"], "query")
+    assert calls[-1] == (["top rail height?"], "query")

@@ -18,6 +18,8 @@ UI_API_TOKEN = os.environ.get("UI_API_TOKEN", "")
 # The agent can take several model rounds; Render free instances also wake up slowly.
 TIMEOUT = httpx.Timeout(120.0, connect=60.0)
 
+WAKING = "The API is waking up (the free hosting sleeps when idle). Please try again in a minute."
+
 _GROUP = re.compile(r"\[(S\d+(?:\s*,\s*S\d+)*)\]")
 
 
@@ -37,6 +39,14 @@ def ask(question: str, visitor: str | None = None, client: httpx.Client | None =
     http = client or httpx.Client(timeout=TIMEOUT)
     try:
         r = http.post(f"{API_URL}/api/ask", json={"question": question}, headers=headers)
+    except httpx.ConnectTimeout:
+        return Reply("error", detail=WAKING)
+    except httpx.TimeoutException:
+        return Reply(
+            "error",
+            detail="The answer took too long (the free AI tiers slow down when busy). "
+            "Please try again in a minute.",
+        )
     except httpx.HTTPError:
         return Reply("error", detail="The SpecPilot API can't be reached right now.")
     finally:
@@ -103,9 +113,8 @@ def answer_markdown(answer: dict[str, Any]) -> str:
 STATUS_NOTES = {
     "not_covered": ("info", "The documents in the corpus don't cover this question."),
     "uncited": (
-        "warning",
-        "This answer has no valid citations, so it isn't backed by the documents. "
-        "Treat it with care.",
+        "info",
+        "This reply doesn't cite the documents, so nothing in it is checked against them.",
     ),
     "capped": (
         "warning",

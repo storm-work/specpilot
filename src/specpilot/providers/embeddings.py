@@ -6,8 +6,9 @@ Changing provider or model means re-embedding: chunks record the model name per 
 import hashlib
 import math
 import re
+import threading
 import time
-from collections import deque
+from collections import OrderedDict, deque
 from collections.abc import Callable, Sequence
 from dataclasses import dataclass, field
 from typing import Literal, Protocol
@@ -190,6 +191,57 @@ def batches(
     if current:
         groups.append(current)
     return groups
+
+
+class QueryCache:
+    """Wraps an embedder and remembers query vectors (LRU), so repeated questions, e.g. the
+    UI's example questions, cost no embedding request. Document embeddings pass through.
+    Thread-safe: the API shares one instance across requests."""
+
+    def __init__(self, inner: Embedder, size: int = 512) -> None:
+        self.inner = inner
+        self.size = size
+        self.hits = 0
+        self._cache: OrderedDict[str, list[float]] = OrderedDict()
+        self._lock = threading.Lock()
+
+    @property
+    def usage(self) -> EmbedUsage | None:
+        return getattr(self.inner, "usage", None)
+
+    def embed(self, texts: Sequence[str], input_type: InputType) -> list[list[float]]:
+        if input_type != "query":
+            return self.inner.embed(texts, input_type)
+        keys = [" ".join(t.lower().split()) for t in texts]
+        with self._lock:
+            found = {k: self._cache[k] for k in keys if k in self._cache}
+            for k in found:
+                self._cache.move_to_end(k)
+            self.hits += len(found)
+        missing = list(dict.fromkeys(k for k in keys if k not in found))
+        if missing:
+            first = {k: t for k, t in zip(keys, texts, strict=True)}
+            vectors = self.inner.embed([first[k] for k in missing], "query")
+            with self._lock:
+                for k, v in zip(missing, vectors, strict=True):
+                    found[k] = self._cache[k] = v
+                while len(self._cache) > self.size:
+                    self._cache.popitem(last=False)
+        return [found[k] for k in keys]
+
+
+_shared: QueryCache | None = None
+_shared_lock = threading.Lock()
+
+
+def shared_embedder() -> QueryCache:
+    """One embedder per process for serving: the query cache and Voyage's per-minute pacing
+    then cover all requests together, not each request on its own."""
+    global _shared
+    with _shared_lock:
+        if _shared is None:
+            _shared = QueryCache(make_embedder())
+        return _shared
 
 
 def make_embedder() -> Embedder:

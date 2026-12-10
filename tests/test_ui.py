@@ -107,6 +107,17 @@ def test_ask_maps_api_responses(monkeypatch) -> None:
         assert ui.ask("x", client=c).kind == "error"
         assert ui.documents(client=c) == []
 
+    def slow(request: httpx.Request) -> httpx.Response:
+        raise httpx.ReadTimeout("slow")
+
+    def asleep(request: httpx.Request) -> httpx.Response:
+        raise httpx.ConnectTimeout("asleep")
+
+    with _client(slow) as c:
+        assert "took too long" in ui.ask("x", client=c).detail
+    with _client(asleep) as c:
+        assert ui.ask("x", client=c).detail == ui.WAKING
+
 
 def test_page_renders_an_answer(monkeypatch) -> None:
     testing = pytest.importorskip("streamlit.testing.v1")
