@@ -153,3 +153,11 @@ def test_page_shows_rate_limit_message(monkeypatch) -> None:
     at.run()
     assert not at.exception
     assert "retry in about 30 s" in at.warning[0].value
+
+
+def test_visitor_address_follows_the_configured_source(monkeypatch) -> None:
+    h = {"X-Forwarded-For": "203.0.113.7, 172.68.1.1", "CF-Connecting-IP": "203.0.113.7"}
+    assert ui.visitor_address(h, "10.0.0.1") == "172.68.1.1"
+    monkeypatch.setattr(ui, "CLIENT_IP_SOURCE", "cf-connecting-ip")
+    assert ui.visitor_address(h, "10.0.0.1") == "203.0.113.7"
+    assert ui.visitor_address({}, "10.0.0.1") == "10.0.0.1"

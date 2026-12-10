@@ -62,11 +62,31 @@ class RateLimiter:
             del self._hits[k]
 
 
-def client_key(headers: dict[str, str], peer: str | None, *, ui_token: str | None) -> str:
+IP_HEADERS = ("x-forwarded-for", "cf-connecting-ip", "true-client-ip", "x-real-ip")
+
+
+def peer_address(headers: dict[str, str], peer: str | None, source: str = "xff-last") -> str:
+    """The caller's address as the hosting proxy reports it. `source` (CLIENT_IP_SOURCE):
+    `xff-last` / `xff-first` = last / first `X-Forwarded-For` hop, or a header name such as
+    `cf-connecting-ip`. Which one is trustworthy depends on the proxy chain; check it with
+    GET /api/whoami. Falls back to the socket peer."""
+    h = {k.lower(): v for k, v in headers.items()}
+    src = source.lower()
+    if src in ("xff-last", "xff-first"):
+        hops = [p.strip() for p in h.get("x-forwarded-for", "").split(",") if p.strip()]
+        if hops:
+            return (hops[-1] if src == "xff-last" else hops[0])[:64]
+    elif h.get(src, "").strip():
+        return h[src].split(",")[0].strip()[:64]
+    return peer or "unknown"
+
+
+def client_key(
+    headers: dict[str, str], peer: str | None, *, ui_token: str | None, source: str = "xff-last"
+) -> str:
     """Who is asking. The Streamlit UI calls the API from its own server, so it passes the
     visitor's address in `X-SpecPilot-Client`; that header counts only with the shared
-    `X-SpecPilot-Token`. Otherwise: the last `X-Forwarded-For` hop (the one Render's proxy
-    added; earlier hops are whatever the client sent), else the socket peer."""
+    `X-SpecPilot-Token`. Otherwise the address from `peer_address`."""
     h = {k.lower(): v for k, v in headers.items()}
     sent = h.get("x-specpilot-token", "")
     if (
@@ -75,7 +95,4 @@ def client_key(headers: dict[str, str], peer: str | None, *, ui_token: str | Non
         and h.get("x-specpilot-client")
     ):
         return "ui:" + h["x-specpilot-client"].strip()[:64]
-    forwarded = [p.strip() for p in h.get("x-forwarded-for", "").split(",") if p.strip()]
-    if forwarded:
-        return forwarded[-1][:64]
-    return peer or "unknown"
+    return peer_address(headers, peer, source)

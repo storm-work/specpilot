@@ -44,6 +44,9 @@ class Settings(BaseSettings):
     # Shared secret between the Streamlit UI and the API: with it, the UI may pass the
     # visitor's address (X-SpecPilot-Client) so each visitor gets their own limit.
     ui_api_token: SecretStr | None = None
+    # Where the caller's address comes from behind the hosting proxy: xff-last, xff-first or a
+    # header name (e.g. cf-connecting-ip). Check with GET /api/whoami (docs/DEPLOY.md).
+    client_ip_source: str = "xff-last"
 
     # Embeddings: Voyage AI (hosted free tier). See docs/adr/0001.
     voyage_api_key: SecretStr | None = None

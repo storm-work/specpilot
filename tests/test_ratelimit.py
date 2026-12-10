@@ -107,3 +107,18 @@ def test_query_cache_reuses_vectors_and_passes_documents_through() -> None:
     cache.embed(["b"], "query")  # size 2: the least recently used ("top rail") goes
     cache.embed(["top rail height?"], "query")
     assert calls[-1] == (["top rail height?"], "query")
+
+
+def test_address_source_is_configurable_and_whoami_echoes_it(monkeypatch) -> None:
+    from specpilot.ratelimit import peer_address
+
+    h = {"X-Forwarded-For": "203.0.113.7, 172.68.1.1", "CF-Connecting-IP": "203.0.113.7"}
+    assert peer_address(h, "10.0.0.1", "xff-last") == "172.68.1.1"
+    assert peer_address(h, "10.0.0.1", "xff-first") == "203.0.113.7"
+    assert peer_address(h, "10.0.0.1", "cf-connecting-ip") == "203.0.113.7"
+    assert peer_address({}, "10.0.0.1", "true-client-ip") == "10.0.0.1"
+
+    r = TestClient(api.app).get("/api/whoami", headers=h)
+    body = r.json()
+    assert body["headers"]["cf-connecting-ip"] == "203.0.113.7"
+    assert body["address"] == "172.68.1.1"  # default source: xff-last

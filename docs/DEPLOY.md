@@ -58,8 +58,13 @@ health check. The smoke test asks no question, so it spends no AI quota.
 
 Over a limit the API answers **429** with `Retry-After`; the UI shows the wait. The windows are
 in memory (one instance) and reset on restart. The UI passes each visitor's address in
-`X-SpecPilot-Client`, trusted only with the shared `UI_API_TOKEN`; direct API callers are keyed
-by the last `X-Forwarded-For` hop (the one Render's proxy adds).
+`X-SpecPilot-Client`, trusted only with the shared `UI_API_TOKEN`.
+
+**Which header identifies a visitor** (`CLIENT_IP_SOURCE`, on both services): Render doesn't
+document its proxy headers, and Cloudflare sits in front of it. `GET /api/whoami` shows your own
+request's address headers. The right source is the one that shows your public address on every
+request and ignores a forged `X-Forwarded-For` / `CF-Connecting-IP` you send. The global daily
+cap protects the quotas whatever this is set to.
 
 **Voyage without a payment method makes answers slow.** Every search embeds the query, an
 answer makes 1–5 searches, and the limit is 3 requests per minute, so many answers wait about

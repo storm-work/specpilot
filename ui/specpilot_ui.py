@@ -15,6 +15,8 @@ API_URL = os.environ.get("SPECPILOT_API_URL", "http://127.0.0.1:8000").rstrip("/
 # Shared with the API (UI_API_TOKEN there): lets the UI pass the visitor's address so the
 # API rate-limits each visitor rather than the UI server as a whole.
 UI_API_TOKEN = os.environ.get("UI_API_TOKEN", "")
+# Same meaning as the API's CLIENT_IP_SOURCE: xff-last, xff-first or a header name.
+CLIENT_IP_SOURCE = os.environ.get("CLIENT_IP_SOURCE", "xff-last").lower()
 # The agent can take several model rounds; Render free instances also wake up slowly.
 TIMEOUT = httpx.Timeout(120.0, connect=60.0)
 
@@ -153,3 +155,15 @@ def usage_line(answer: dict[str, Any]) -> str:
     return f"{secs:.1f} s · {tokens:,} tokens · {u.get('rounds', 0)} model round(s)" + (
         f" · {models}" if models else ""
     )
+
+
+def visitor_address(headers: dict[str, str], peer: str | None) -> str | None:
+    """The visitor's address from the UI's own proxy headers (see CLIENT_IP_SOURCE)."""
+    h = {k.lower(): v for k, v in headers.items()}
+    if CLIENT_IP_SOURCE in ("xff-last", "xff-first"):
+        hops = [p.strip() for p in h.get("x-forwarded-for", "").split(",") if p.strip()]
+        if hops:
+            return hops[-1] if CLIENT_IP_SOURCE == "xff-last" else hops[0]
+    elif h.get(CLIENT_IP_SOURCE, "").strip():
+        return h[CLIENT_IP_SOURCE].split(",")[0].strip()
+    return peer

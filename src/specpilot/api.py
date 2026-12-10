@@ -11,7 +11,14 @@ from pydantic import BaseModel, Field
 
 from specpilot import __version__
 from specpilot.config import get_settings
-from specpilot.ratelimit import RateLimited, RateLimiter, Rule, client_key
+from specpilot.ratelimit import (
+    IP_HEADERS,
+    RateLimited,
+    RateLimiter,
+    Rule,
+    client_key,
+    peer_address,
+)
 
 app = FastAPI(
     title="SpecPilot",
@@ -53,6 +60,20 @@ def documents() -> list[dict[str, Any]]:
     return [dict(zip(keys, r, strict=True)) for r in rows]
 
 
+@app.get("/api/whoami", tags=["meta"])
+def whoami(request: Request) -> dict[str, Any]:
+    """Your own address as the API sees it (the proxy headers of this request), to check which
+    source identifies a visitor behind the hosting proxy (CLIENT_IP_SOURCE)."""
+    peer = request.client.host if request.client else None
+    headers = dict(request.headers)
+    return {
+        "peer": peer,
+        "headers": {k: request.headers[k] for k in IP_HEADERS if k in request.headers},
+        "source": get_settings().client_ip_source,
+        "address": peer_address(headers, peer, get_settings().client_ip_source),
+    }
+
+
 _limiter: RateLimiter | None = None
 _limiter_lock = threading.Lock()
 
@@ -90,11 +111,13 @@ def ask_endpoint(req: AskRequest, request: Request) -> Any:
     from specpilot.agent.loop import ask
     from specpilot.store.db import connect
 
-    token = get_settings().ui_api_token
+    settings = get_settings()
+    token = settings.ui_api_token
     key = client_key(
         dict(request.headers),
         request.client.host if request.client else None,
         ui_token=token.get_secret_value() if token else None,
+        source=settings.client_ip_source,
     )
     try:
         get_limiter().hit(key)

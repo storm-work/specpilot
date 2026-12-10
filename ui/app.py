@@ -15,6 +15,7 @@ from specpilot_ui import (
     source_line,
     source_rows,
     usage_line,
+    visitor_address,
 )
 
 EXAMPLES = [
@@ -33,10 +34,8 @@ def _documents() -> list[dict]:
 
 
 def _visitor() -> str | None:
-    """The visitor's address as the UI's proxy saw it (last X-Forwarded-For hop)."""
-    forwarded = st.context.headers.get("X-Forwarded-For", "")
-    hops = [h.strip() for h in forwarded.split(",") if h.strip()]
-    return hops[-1] if hops else st.context.ip_address
+    """The visitor's address as the UI's hosting proxy reports it (CLIENT_IP_SOURCE)."""
+    return visitor_address(dict(st.context.headers), st.context.ip_address)
 
 
 with st.sidebar:

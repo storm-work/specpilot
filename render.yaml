@@ -28,6 +28,8 @@ services:
         value: "200"
       - key: UI_API_TOKEN # shared with the UI so it can pass each visitor's address
         generateValue: true
+      - key: CLIENT_IP_SOURCE # which proxy header identifies a visitor; check with /api/whoami
+        value: xff-last
 
   - type: web
     name: specpilot-ui
@@ -41,6 +43,11 @@ services:
     envVars:
       - key: SPECPILOT_API_URL # the API's public address, e.g. https://specpilot-api.onrender.com
         sync: false
+      - key: CLIENT_IP_SOURCE # same proxy chain as the API, same setting
+        fromService:
+          type: web
+          name: specpilot-api
+          envVarKey: CLIENT_IP_SOURCE
       - key: UI_API_TOKEN
         fromService:
           type: web
